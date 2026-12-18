@@ -1,0 +1,18 @@
+{
+  "name": "Zallud",
+  "short_name": "Zallud",
+  "description": "Acompañante de voz para adultos mayores.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f3eee4",
+  "theme_color": "#f3eee4",
+  "lang": "es",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

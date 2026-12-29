@@ -1,4 +1,5 @@
-import { companionId } from "@/lib/companion-id";
+import { consentRequired, hasConsent } from "@/lib/consent-server";
+import { actor } from "@/lib/companion-id";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { addMemory, removeMemory } from "@/lib/store";
 import { cleanMemory } from "@/lib/voice-session";
@@ -20,8 +21,9 @@ export async function POST(req: Request) {
   const body = await req.json().catch(() => ({}));
   const text = cleanMemory(body?.text);
   if (!text) return Response.json({ error: "invalid" }, { status: 400 });
-  const id = await companionId();
-  const saved = await addMemory(id, text);
+  const access = await actor();
+  if (!(await hasConsent(access))) return consentRequired();
+  const saved = await addMemory(access, text);
   return Response.json(
     { ok: true, persisted: saved.persisted, memory: saved.memory },
     { headers: { "Cache-Control": "no-store" } },
@@ -39,8 +41,8 @@ export async function DELETE(req: Request) {
   const body = await req.json().catch(() => ({}));
   const memoryId = typeof body?.id === "string" ? body.id : "";
   if (!UUID.test(memoryId)) return Response.json({ error: "invalid" }, { status: 400 });
-  const id = await companionId();
-  const removed = await removeMemory(id, memoryId);
+  const access = await actor();
+  const removed = await removeMemory(access, memoryId);
   if (!removed.ok) return Response.json({ error: "unavailable" }, { status: 503 });
   return Response.json(
     { ok: true, persisted: removed.persisted },

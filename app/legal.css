@@ -1,0 +1,47 @@
+.legal-footer { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.4rem 0.9rem; margin-top: 1.2rem; font-size: 1.05rem; color: var(--muted); }
+.legal-footer a, .legal a, .consent a { color: var(--cyan); text-decoration: underline; text-underline-offset: 3px; }
+.legal-footer a { padding: 0.35rem 0.2rem; }
+.legal a:focus-visible, .legal-footer a:focus-visible, .consent a:focus-visible, .consent input:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.hero-home .legal-footer { position: relative; z-index: 3; flex: 0 0 auto; margin: 0 0 0.4rem; }
+.hero-home .legal-footer a { color: #fff; text-shadow: 0 1px 8px #000; }
+.hero-home .orbit { min-height: 0; }
+
+.consent { width: min(40rem, calc(100% - 1rem)); max-height: calc(100dvh - 1rem); margin: auto; padding: 1.2rem 1.2rem 1rem; overflow-y: auto; border: 2px solid var(--cyan); border-radius: 1.2rem; background: #071014; color: var(--ink); font-size: 1.15rem; line-height: 1.4; text-align: left; }
+.consent::backdrop { background: rgba(0, 0, 0, 0.8); }
+.consent h2 { margin: 0 0 0.6rem; color: var(--cyan); font-size: 1.6rem; }
+.consent ul { margin: 0 0 0.7rem; padding-left: 1.3rem; }
+.consent li { margin-bottom: 0.35rem; }
+.consent-emergency { margin: 0 0 0.6rem; font-weight: 700; }
+.consent-links { display: flex; flex-wrap: wrap; gap: 0.5rem 1.2rem; margin: 0 0 0.8rem; }
+.consent-links button { padding: 0; border: 0; background: none; color: var(--cyan); text-decoration: underline; text-underline-offset: 3px; }
+.consent-note { margin: 0 0 0.8rem; color: var(--muted); }
+.consent-check { display: flex; align-items: flex-start; gap: 0.8rem; margin: 0 0 0.6rem; padding: 0.7rem; border: 1px solid rgba(104, 224, 240, 0.45); border-radius: 0.8rem; cursor: pointer; }
+.consent-check input { flex: 0 0 auto; width: 1.9rem; height: 1.9rem; margin: 0; accent-color: var(--cyan); }
+.consent-missing { margin: 0 0 0.6rem; color: #ffd27a; font-weight: 700; }
+.consent-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+.consent-accept, .consent-decline { min-height: 3.4rem; padding: 0.6rem 1.2rem; border: 2px solid var(--cyan); border-radius: 999px; font-weight: 700; }
+.consent-accept { flex: 1 1 14rem; background: var(--cyan); color: #041014; }
+.consent-accept[aria-disabled="true"] { opacity: 0.6; }
+.consent-decline { flex: 1 1 8rem; background: transparent; color: var(--ink); }
+
+.legal { width: min(44rem, 100%); margin: 0 auto; padding: 1.2rem 1.1rem 2.5rem; line-height: 1.55; overflow-wrap: break-word; }
+.legal h1 { display: block; width: auto; margin: 1.2rem 0 1rem; font-size: clamp(1.8rem, 6vw, 2.4rem); line-height: 1.2; }
+.legal h2 { margin: 2.2rem 0 0.6rem; color: var(--cyan); font-size: 1.5rem; line-height: 1.25; }
+.legal h3 { margin: 1.5rem 0 0.4rem; font-size: 1.3rem; }
+.legal p, .legal ul, .legal ol { margin: 0 0 1rem; }
+.legal ul, .legal ol { padding-left: 1.4rem; }
+.legal li { margin-bottom: 0.5rem; }
+.legal mark { background: #ffd27a; color: #000; padding: 0 0.2em; border-radius: 0.2em; }
+.legal-box, .legal-consent { margin: 0 0 1.2rem; padding: 0.9rem 1rem; border: 2px solid rgba(104, 224, 240, 0.5); border-radius: 1rem; }
+.legal-consent { margin-top: 2rem; }
+.legal-consent p:last-child { margin: 0; }
+
+/* Ronda 7c: solo estilo de las páginas legales (términos y privacidad): Poppins, ~16-17 px, interlineado ~1.75, ancho ~70ch. El contenido no cambia. */
+.legal {
+  max-width: 70ch;
+  font-size: 1.0625rem;
+  line-height: 1.75;
+}
+.legal p, .legal li, .legal .legal-box {
+  line-height: 1.75;
+}

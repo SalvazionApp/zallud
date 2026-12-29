@@ -1,5 +1,14 @@
 "use client";
 
+import { useEffect, useState } from "react";
+import { textFor } from "@/lib/copy";
+import { LOCALE_COOKIE, localeMeta, parseLocale, type Locale } from "@/lib/locale";
+
+function readLocale(): Locale {
+  const match = document.cookie.match(new RegExp(`(?:^|; )${LOCALE_COOKIE}=([^;]+)`));
+  return parseLocale(match?.[1]);
+}
+
 export default function GlobalError({
   error,
   reset,
@@ -7,24 +16,30 @@ export default function GlobalError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  const [locale, setLocale] = useState<Locale>("es");
+  useEffect(() => {
+    setLocale(readLocale());
+  }, []);
+  const text = textFor(locale);
+
   return (
-    <html lang="es">
+    <html lang={localeMeta[locale].htmlLang}>
       <body
         style={{
           margin: 0,
           minHeight: "100vh",
           display: "grid",
           placeItems: "center",
-          background: "#f3eee4",
-          color: "#1c1915",
-          fontFamily: "Georgia, serif",
+          background: "#000000",
+          color: "#f4fbff",
+          fontFamily: "Poppins, Segoe UI, Helvetica, Arial, sans-serif",
           textAlign: "center",
           padding: "24px",
         }}
       >
         <main>
-          <h1 style={{ fontSize: "2rem" }}>Algo salió mal</h1>
-          <p style={{ fontSize: "1.25rem" }}>Esta página no pudo terminar de cargar.</p>
+          <h1 style={{ fontSize: "2rem" }}>{text.errorTitle}</h1>
+          <p style={{ fontSize: "1.25rem" }}>{text.errorBody}</p>
           {error.digest ? (
             <p style={{ fontFamily: "ui-monospace, monospace" }}>Ref {error.digest}</p>
           ) : null}
@@ -34,8 +49,8 @@ export default function GlobalError({
             style={{
               marginTop: "16px",
               minHeight: "3.2rem",
-              background: "#0c6b4d",
-              color: "#f7f3ea",
+              background: "#68E0F0",
+              color: "#000000",
               border: 0,
               borderRadius: "999px",
               padding: "12px 22px",
@@ -43,7 +58,7 @@ export default function GlobalError({
               fontWeight: 700,
             }}
           >
-            Reintentar
+            {text.retry}
           </button>
         </main>
       </body>

@@ -1,4 +1,6 @@
-import { companionId } from "@/lib/companion-id";
+import { consentRequired, hasConsent } from "@/lib/consent-server";
+import { refreshSessionDigest } from "@/lib/care-store";
+import { actor } from "@/lib/companion-id";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { endVoiceSession, startVoiceSession } from "@/lib/store";
 import { cleanName } from "@/lib/voice-session";
@@ -18,14 +20,16 @@ export async function POST(req: Request) {
     );
   }
   const body = await req.json().catch(() => ({}));
-  const id = await companionId();
+  const access = await actor();
   if (body?.action === "end") {
     const sessionId = typeof body?.id === "string" ? body.id : "";
     if (!UUID.test(sessionId)) return Response.json({ error: "invalid" }, { status: 400 });
-    await endVoiceSession(id, sessionId);
+    await endVoiceSession(access, sessionId);
+    await refreshSessionDigest(access.id, sessionId);
     return Response.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
   }
-  const started = await startVoiceSession(id, cleanName(body?.name));
+  if (!(await hasConsent(access))) return consentRequired();
+  const started = await startVoiceSession(access, cleanName(body?.name));
   return Response.json(
     { id: started.id, persisted: started.persisted },
     { headers: { "Cache-Control": "no-store" } },

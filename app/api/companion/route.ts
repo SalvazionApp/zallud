@@ -1,4 +1,5 @@
-import { companionId } from "@/lib/companion-id";
+import { consentRequired, hasConsent } from "@/lib/consent-server";
+import { actor } from "@/lib/companion-id";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { loadCompanion, saveName } from "@/lib/store";
 import { cleanName } from "@/lib/voice-session";
@@ -14,8 +15,8 @@ export async function GET(req: Request) {
       { status: 429, headers: { "Retry-After": String(limited.retryAfterSec) } },
     );
   }
-  const id = await companionId();
-  const stored = await loadCompanion(id);
+  const access = await actor();
+  const stored = await loadCompanion(access);
   return Response.json(
     { name: stored.name, memories: stored.memories, persisted: stored.persisted },
     { headers: { "Cache-Control": "no-store" } },
@@ -33,8 +34,9 @@ export async function POST(req: Request) {
   const body = await req.json().catch(() => ({}));
   const name = cleanName(body?.name);
   if (!name) return Response.json({ error: "invalid" }, { status: 400 });
-  const id = await companionId();
-  const saved = await saveName(id, name);
+  const access = await actor();
+  if (!(await hasConsent(access))) return consentRequired();
+  const saved = await saveName(access, name);
   return Response.json(
     { name, persisted: saved.persisted },
     { headers: { "Cache-Control": "no-store" } },

@@ -7,14 +7,17 @@
     "dev": "next dev --turbopack",
     "build": "next build",
     "start": "next start",
-    "test": "tsx --test tests/pcm.test.ts tests/voice-session.test.ts tests/architecture.test.ts"
+    "test": "tsx --test tests/pcm.test.ts tests/voice-session.test.ts tests/plan.test.ts tests/billing-rules.test.ts tests/architecture.test.ts tests/locale.test.ts tests/auth.test.ts tests/care.test.ts tests/plans.test.ts tests/consent.test.ts"
   },
   "dependencies": {
+    "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.57.4",
     "@vercel/analytics": "^2.0.1",
+    "hls.js": "^1.7.5",
     "next": "^15.5.2",
     "react": "^19.1.0",
-    "react-dom": "^19.1.0"
+    "react-dom": "^19.1.0",
+    "stripe": "^23.4.0"
   },
   "devDependencies": {
     "@types/node": "^22.15.3",

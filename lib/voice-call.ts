@@ -16,12 +16,20 @@ type ServerEvent = {
   arguments?: unknown;
 };
 
+export type VoiceToolResult = {
+  ok: boolean;
+  siguiente: string;
+  leaveUrl?: string;
+};
+
 type VoiceCallOptions = {
   onPhase: (phase: "listening" | "speaking") => void;
   onUserText: (text: string, final: boolean) => void;
   onAssistantText: (text: string, final: boolean) => void;
   onUnexpectedClose: () => void;
-  saveMemory: (text: string) => Promise<boolean>;
+  onTool: (name: string, args: Record<string, unknown>) => Promise<VoiceToolResult>;
+  onLeave: (url: string) => void;
+  greet: string;
 };
 
 function pcm16ToBase64(samples: Int16Array): string {
@@ -39,6 +47,17 @@ function base64ToPcm16(value: string): Int16Array {
   const aligned = new ArrayBuffer(length);
   new Uint8Array(aligned).set(bytes.subarray(0, length));
   return new Int16Array(aligned);
+}
+
+function safeLeaveUrl(url: string | undefined): url is string {
+  if (!url) return false;
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol === "https:") return true;
+    return parsed.protocol === "http:" && (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1");
+  } catch {
+    return false;
+  }
 }
 
 function readArgs(raw: unknown): Record<string, unknown> {
@@ -62,6 +81,7 @@ class PcmPlayer {
   constructor(
     private ctx: AudioContext,
     private onDrain: () => void,
+    private output: AudioNode,
   ) {}
 
   enqueue(pcm: Int16Array) {
@@ -71,7 +91,7 @@ class PcmPlayer {
     for (let i = 0; i < pcm.length; i++) channel[i] = (pcm[i] || 0) / 32768;
     const source = this.ctx.createBufferSource();
     source.buffer = buffer;
-    source.connect(this.ctx.destination);
+    source.connect(this.output);
     source.onended = () => {
       this.sources = this.sources.filter((item) => item !== source);
     };
@@ -109,6 +129,9 @@ export class VoiceCall {
   private processor: ScriptProcessorNode | null = null;
   private mute: GainNode | null = null;
   private source: MediaStreamAudioSourceNode | null = null;
+  private micAnalyser: AnalyserNode | null = null;
+  private voiceAnalyser: AnalyserNode | null = null;
+  private silent: GainNode | null = null;
   private player: PcmPlayer | null = null;
   private sendMic = true;
   private dropAudio = false;
@@ -117,24 +140,53 @@ export class VoiceCall {
   private greeted = false;
   private greetTimer: ReturnType<typeof setTimeout> | null = null;
   private continueTimer: ReturnType<typeof setTimeout> | null = null;
+  private leaveTimer: ReturnType<typeof setTimeout> | null = null;
+  private leaveUrl: string | null = null;
+  private responding = false;
+  private pendingNudge: string | null = null;
+  private leaveArmed = false;
 
   constructor(private options: VoiceCallOptions) {}
 
+  taps() {
+    return { mic: this.micAnalyser, voice: this.voiceAnalyser };
+  }
+
   start(audioCtx: AudioContext, stream: MediaStream, payload: VoiceSessionPayload) {
+    const voiceAnalyser = audioCtx.createAnalyser();
+    voiceAnalyser.fftSize = 256;
+    voiceAnalyser.smoothingTimeConstant = 0.72;
+    voiceAnalyser.connect(audioCtx.destination);
+    this.voiceAnalyser = voiceAnalyser;
+
     this.player = new PcmPlayer(audioCtx, () => {
       if (this.localStop) return;
+      if (this.leaveUrl && this.leaveArmed) {
+        this.leave();
+        return;
+      }
       this.sendMic = true;
       this.options.onPhase("listening");
-    });
+    }, voiceAnalyser);
 
     const source = audioCtx.createMediaStreamSource(stream);
     const processor = audioCtx.createScriptProcessor(4096, 1, 1);
     const mute = audioCtx.createGain();
     mute.gain.value = 0;
+    const micAnalyser = audioCtx.createAnalyser();
+    micAnalyser.fftSize = 256;
+    micAnalyser.smoothingTimeConstant = 0.72;
+    const silent = audioCtx.createGain();
+    silent.gain.value = 0;
     source.connect(processor);
+    source.connect(micAnalyser);
+    micAnalyser.connect(silent);
+    silent.connect(audioCtx.destination);
     processor.connect(mute);
     mute.connect(audioCtx.destination);
     this.source = source;
+    this.micAnalyser = micAnalyser;
+    this.silent = silent;
     this.processor = processor;
     this.mute = mute;
 
@@ -170,6 +222,31 @@ export class VoiceCall {
     };
   }
 
+  /**
+   * Sends an instruction to the agent and asks it to speak, without cutting the conversation.
+   * If the agent is speaking, it waits until that response is done.
+   */
+  nudge(instruction: string) {
+    if (this.localStop) return;
+    if (this.responding) {
+      this.pendingNudge = instruction;
+      return;
+    }
+    this.sendNudge(instruction);
+  }
+
+  private sendNudge(instruction: string) {
+    this.send({
+      type: "conversation.item.create",
+      item: {
+        type: "message",
+        role: "system",
+        content: [{ type: "input_text", text: instruction }],
+      },
+    });
+    this.send({ type: "response.create" });
+  }
+
   interrupt() {
     this.player?.stop();
     this.dropAudio = true;
@@ -199,9 +276,16 @@ export class VoiceCall {
     this.sendMic = false;
     if (this.greetTimer) clearTimeout(this.greetTimer);
     if (this.continueTimer) clearTimeout(this.continueTimer);
+    if (this.leaveTimer) clearTimeout(this.leaveTimer);
     this.processor?.disconnect();
     this.mute?.disconnect();
     this.source?.disconnect();
+    this.micAnalyser?.disconnect();
+    this.voiceAnalyser?.disconnect();
+    this.silent?.disconnect();
+    this.micAnalyser = null;
+    this.voiceAnalyser = null;
+    this.silent = null;
     this.player?.stop();
     this.ws?.close();
   }
@@ -223,7 +307,7 @@ export class VoiceCall {
         content: [
           {
             type: "input_text",
-            text: "Acabo de entrar. Salúdame en una frase corta y pregúntame cómo estoy.",
+            text: this.options.greet,
           },
         ],
       },
@@ -238,19 +322,30 @@ export class VoiceCall {
     }, 40);
   }
 
+  private leave() {
+    if (!this.leaveUrl || this.localStop) return;
+    const url = this.leaveUrl;
+    this.leaveUrl = null;
+    this.leaveArmed = false;
+    if (this.leaveTimer) clearTimeout(this.leaveTimer);
+    this.options.onLeave(url);
+  }
+
   private async finishTool(event: ServerEvent) {
     if (!event.call_id) return;
-    const args = readArgs(event.arguments);
-    let ok = false;
-    if (event.name === "guardar_recuerdo" && typeof args.texto === "string") {
-      ok = await this.options.saveMemory(args.texto);
+    const result = await this.options.onTool(event.name || "", readArgs(event.arguments));
+    if (safeLeaveUrl(result.leaveUrl)) {
+      this.leaveUrl = result.leaveUrl;
+      this.leaveArmed = false;
+      if (this.leaveTimer) clearTimeout(this.leaveTimer);
+      this.leaveTimer = setTimeout(() => this.leave(), 12_000);
     }
     this.send({
       type: "conversation.item.create",
       item: {
         type: "function_call_output",
         call_id: event.call_id,
-        output: JSON.stringify({ ok }),
+        output: JSON.stringify({ ok: result.ok, siguiente: result.siguiente }),
       },
     });
     this.scheduleContinue();
@@ -268,8 +363,10 @@ export class VoiceCall {
         this.options.onPhase("listening");
         break;
       case "response.created":
+        this.responding = true;
         this.dropAudio = false;
         this.assistant = "";
+        if (this.leaveUrl) this.leaveArmed = true;
         this.options.onPhase("speaking");
         break;
       case "response.output_audio.delta":
@@ -299,6 +396,12 @@ export class VoiceCall {
         void this.finishTool(event);
         break;
       case "response.done":
+        this.responding = false;
+        if (this.pendingNudge) {
+          const instruction = this.pendingNudge;
+          this.pendingNudge = null;
+          this.sendNudge(instruction);
+        }
         break;
       default:
         break;

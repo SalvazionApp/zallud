@@ -1,4 +1,5 @@
-import { companionId } from "@/lib/companion-id";
+import { consentRequired, hasConsent } from "@/lib/consent-server";
+import { actor } from "@/lib/companion-id";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { addTurn } from "@/lib/store";
 import { cleanTranscript } from "@/lib/voice-session";
@@ -24,8 +25,9 @@ export async function POST(req: Request) {
   if (!UUID.test(sessionId) || !role || !transcript) {
     return Response.json({ error: "invalid" }, { status: 400 });
   }
-  const id = await companionId();
-  const saved = await addTurn(id, sessionId, role, transcript);
+  const access = await actor();
+  if (!(await hasConsent(access))) return consentRequired();
+  const saved = await addTurn(access, sessionId, role, transcript);
   return Response.json(
     { ok: true, persisted: saved.persisted },
     { headers: { "Cache-Control": "no-store" } },

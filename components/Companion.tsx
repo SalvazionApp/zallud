@@ -1,10 +1,34 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { VoiceCall, type VoiceSessionPayload } from "@/lib/voice-call";
+import { useEffect, useRef, useState } from "react";
+import { AccountLink } from "@/components/AccountLink";
+import { ConsentGate } from "@/components/ConsentGate";
+import { HeroVideo } from "@/components/HeroVideo";
+import { HomeFooter } from "@/components/HomeFooter";
+import { PlanPromptCard } from "@/components/PlanPromptCard";
+import { LanguageSwitcher } from "@/components/LanguageSwitcher";
+import { VoiceOrb, type VoiceTaps } from "@/components/VoiceOrb";
+import { clearBrowserConsent, consentSubject, consentValid, makeConsent, readBrowserConsent, saveServerConsent, storeBrowserConsent } from "@/lib/consent";
+import { textFor } from "@/lib/copy";
+import { localeMeta, type Locale } from "@/lib/locale";
+import { useLocale } from "@/lib/locale-context";
+import { billingCopy } from "@/lib/billing-copy";
+import { speak } from "@/lib/speak";
+import { VoiceCall, type VoiceSessionPayload, type VoiceToolResult } from "@/lib/voice-call";
+
+/** Ronda 10: en mobile el título va en 3 líneas con cortes por idioma que acortan la línea más larga,
+ *  para que un solo tamaño común sea lo más grande posible. En escritorio los saltos móviles no se muestran
+ *  y el título sigue en 2 líneas: la primera frase y la segunda frase. */
+const titleMobile: Record<Locale, [string, string, string, string]> = {
+  // [inicio de la 1.ª frase, resto de la 1.ª frase, inicio de la 2.ª frase, resto de la 2.ª frase]
+  es: ["Compañía y cuidado", "por voz", "para", "personas mayores."],
+  en: ["Company and", "care by voice", "", "for older adults."],
+  fr: ["Compagnie et soin", "par la voix", "pour les", "personnes âgées."],
+  it: ["Compagnia e", "cura a voce", "per le", "persone anziane."],
+  pt: ["Companhia e", "cuidado por voz", "para", "pessoas idosas."],
+};
 
 type Memory = { id: string; body: string };
-type Line = { id: string; role: "user" | "assistant"; text: string };
 type Phase = "idle" | "connecting" | "listening" | "speaking";
 
 const NAME_KEY = "zallud_name";
@@ -29,14 +53,17 @@ function readLocalMemories(): Memory[] {
 }
 
 export function Companion() {
-  const [name, setName] = useState("");
-  const [memories, setMemories] = useState<Memory[]>([]);
-  const [persisted, setPersisted] = useState(false);
+  const { locale } = useLocale();
+  const text = textFor(locale);
   const [phase, setPhase] = useState<Phase>("idle");
-  const [lines, setLines] = useState<Line[]>([]);
   const [notice, setNotice] = useState("");
-  const [draft, setDraft] = useState("");
-  const [ready, setReady] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const subjectRef = useRef<string | null>(null);
+  const consentSaveRef = useRef<ReturnType<typeof saveServerConsent> | null>(null);
+  const [blocked, setBlocked] = useState<"trial_ended" | "quota" | "account" | null>(null);
+  const [showPlans, setShowPlans] = useState(false);
+  // Ronda 5b: el círculo animado con el logo solo aparece al entrar a conversar.
+  const [entered, setEntered] = useState(false);
   const callRef = useRef<VoiceCall | null>(null);
   const audioRef = useRef<AudioContext | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -44,54 +71,59 @@ export function Companion() {
   const persistedRef = useRef(false);
   const memoriesRef = useRef<Memory[]>([]);
   const nameRef = useRef("");
+  const signedInRef = useRef(false);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const runRef = useRef(0);
-  const transcriptRef = useRef<HTMLDivElement | null>(null);
-  const liveUser = useRef("");
-  const liveAssistant = useRef("");
+  const startedAt = useRef(0);
+  const phaseRef = useRef<Phase>("idle");
+  const localeRef = useRef(locale);
+  const tapsRef = useRef<VoiceTaps>({ mic: null, voice: null });
+
+  localeRef.current = locale;
+
+  function say(message: string) {
+    speak(message, localeMeta[localeRef.current].speechLang);
+  }
+
+  function words() {
+    return textFor(localeRef.current);
+  }
 
   useEffect(() => {
-    memoriesRef.current = memories;
-  }, [memories]);
-  useEffect(() => {
-    nameRef.current = name;
-  }, [name]);
-  useEffect(() => {
-    persistedRef.current = persisted;
-  }, [persisted]);
+    phaseRef.current = phase;
+  }, [phase]);
 
   useEffect(() => {
-    const cachedName = localStorage.getItem(NAME_KEY) || "";
-    const cachedMemories = readLocalMemories();
-    setName(cachedName);
-    setMemories(cachedMemories);
+    nameRef.current = localStorage.getItem(NAME_KEY) || "";
+    memoriesRef.current = readLocalMemories();
     let cancelled = false;
     (async () => {
       try {
-        const res = await fetch("/api/companion");
+        const res = await fetch("/api/account");
         if (!res.ok || cancelled) return;
         const data = (await res.json()) as {
+          signedIn?: boolean;
+          email?: string;
           name?: string;
           memories?: Memory[];
           persisted?: boolean;
         };
-        if (cancelled) return;
+        signedInRef.current = Boolean(data.signedIn);
+        subjectRef.current = consentSubject(Boolean(data.signedIn), data.email || "");
         if (data.persisted) {
-          setPersisted(true);
-          setName(data.name || cachedName);
-          setMemories(Array.isArray(data.memories) ? data.memories : []);
-          if (!data.name && cachedName) {
+          persistedRef.current = true;
+          nameRef.current = data.name || nameRef.current;
+          memoriesRef.current = Array.isArray(data.memories) ? data.memories : [];
+          if (!data.name && nameRef.current && consentValid(readBrowserConsent(), subjectRef.current)) {
             void fetch("/api/companion", {
               method: "POST",
               headers: { "content-type": "application/json" },
-              body: JSON.stringify({ name: cachedName }),
+              body: JSON.stringify({ name: nameRef.current }),
             });
           }
         }
       } catch {
-        /* the call still works with the name kept on this device */
-      } finally {
-        if (!cancelled) setReady(true);
+        /* the conversation still starts with what this device remembers */
       }
     })();
     return () => {
@@ -100,8 +132,18 @@ export function Companion() {
   }, []);
 
   useEffect(() => {
-    transcriptRef.current?.scrollTo({ top: transcriptRef.current.scrollHeight });
-  }, [lines]);
+    const params = new URLSearchParams(window.location.search);
+    const aviso = params.get("aviso");
+    const plan = params.get("plan");
+    const lines = words();
+    if (aviso === "hola") say(lines.signedIn);
+    else if (aviso === "entrar") say(lines.signInFailed);
+    else if (plan === "listo" || plan === "premium") say(lines.paid);
+    else if (plan === "volver") say(lines.payFailed);
+    if (aviso || plan) window.history.replaceState({}, "", "/");
+    // Spoken once, in the language already chosen on this visit.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -117,16 +159,19 @@ export function Companion() {
   }
 
   function hangup() {
+    setEntered(false);
     runRef.current += 1;
     clearTimers();
     callRef.current?.stop();
     callRef.current = null;
+    tapsRef.current = { mic: null, voice: null };
     streamRef.current?.getTracks().forEach((track) => track.stop());
     streamRef.current = null;
     void audioRef.current?.close();
     audioRef.current = null;
     const sessionId = sessionRef.current;
     sessionRef.current = null;
+    startedAt.current = 0;
     if (sessionId) {
       void fetch("/api/sessions", {
         method: "POST",
@@ -137,12 +182,30 @@ export function Companion() {
     setPhase("idle");
   }
 
-  function rememberLocal(next: Memory[]) {
-    if (!persistedRef.current) localStorage.setItem(MEMORY_KEY, JSON.stringify(next));
+  function postTurn(role: "user" | "assistant", transcript: string) {
+    if (!sessionRef.current) return;
+    void fetch("/api/turns", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ sessionId: sessionRef.current, role, transcript }),
+    });
   }
 
-  async function saveMemory(text: string) {
-    const clean = text.trim().replace(/\s+/g, " ").slice(0, 280);
+  async function saveName(next: string) {
+    const clean = next.trim().replace(/\s+/g, " ").slice(0, 40);
+    if (!clean) return false;
+    nameRef.current = clean;
+    localStorage.setItem(NAME_KEY, clean);
+    await fetch("/api/companion", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ name: clean }),
+    }).catch(() => undefined);
+    return true;
+  }
+
+  async function saveMemory(body: string) {
+    const clean = body.trim().replace(/\s+/g, " ").slice(0, 280);
     if (!clean) return false;
     try {
       const res = await fetch("/api/memories", {
@@ -150,92 +213,111 @@ export function Companion() {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ text: clean }),
       });
-      const data = (await res.json().catch(() => null)) as {
-        memory?: Memory;
-        persisted?: boolean;
-      } | null;
+      const data = (await res.json().catch(() => null)) as { memory?: Memory; persisted?: boolean } | null;
       if (!res.ok || !data?.memory) return false;
       const next = [...memoriesRef.current, data.memory].slice(-12);
       memoriesRef.current = next;
-      setMemories(next);
-      if (!data.persisted) rememberLocal(next);
+      if (!data.persisted) localStorage.setItem(MEMORY_KEY, JSON.stringify(next));
       return true;
     } catch {
       return false;
     }
   }
 
-  function postTurn(role: "user" | "assistant", text: string) {
-    if (!sessionRef.current) return;
-    void fetch("/api/turns", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        sessionId: sessionRef.current,
-        role,
-        transcript: text,
-      }),
-    });
+  async function onTool(name: string, args: Record<string, unknown>): Promise<VoiceToolResult> {
+    const lines = words();
+    if (name === "guardar_nombre" && typeof args.nombre === "string") {
+      const ok = await saveName(args.nombre);
+      return { ok, siguiente: ok ? lines.nameSaved : lines.nameFailed };
+    }
+    if (name === "guardar_recuerdo" && typeof args.texto === "string") {
+      const ok = await saveMemory(args.texto);
+      return { ok, siguiente: ok ? lines.memorySaved : lines.memoryFailed };
+    }
+    if (name === "entrar_gmail") {
+      const res = await fetch("/api/auth/google", { method: "POST" });
+      const data = (await res.json().catch(() => null)) as { url?: string } | null;
+      if (!res.ok || !data?.url?.startsWith("https://")) {
+        return { ok: false, siguiente: lines.accountDown };
+      }
+      return { ok: true, siguiente: lines.gmailOpen, leaveUrl: data.url };
+    }
+    if (name === "abrir_cuenta") {
+      return {
+        ok: true,
+        siguiente: lines.accountOpen,
+        leaveUrl: `${window.location.origin}/account`,
+      };
+    }
+    if (name === "abrir_pago") {
+      if (!signedInRef.current) return { ok: false, siguiente: lines.needAccount };
+      return {
+        ok: true,
+        siguiente: lines.payOpen,
+        leaveUrl: `${window.location.origin}/plans`,
+      };
+    }
+    return { ok: false, siguiente: lines.keepTalking };
   }
 
-  function upsertLine(role: "user" | "assistant", text: string, final: boolean) {
-    const live = role === "user" ? liveUser : liveAssistant;
-    setLines((current) => {
-      const copy = [...current];
-      const last = copy[copy.length - 1];
-      if (last && last.role === role && last.id.startsWith("live-")) {
-        if (final) {
-          copy[copy.length - 1] = { id: crypto.randomUUID(), role, text };
-          live.current = "";
-        } else {
-          copy[copy.length - 1] = { ...last, text };
-          live.current = text;
-        }
-        return copy;
-      }
-      if (!final) {
-        live.current = text;
-        return [...copy, { id: `live-${role}`, role, text }];
-      }
-      live.current = "";
-      return [...copy, { id: crypto.randomUUID(), role, text }];
-    });
-    if (final) postTurn(role, text);
+  async function refreshSubject() {
+    try {
+      const res = await fetch("/api/account");
+      if (!res.ok) return;
+      const data = (await res.json()) as { signedIn?: boolean; email?: string };
+      signedInRef.current = Boolean(data.signedIn);
+      subjectRef.current = consentSubject(Boolean(data.signedIn), data.email || "");
+    } catch {
+      /* Falls back to the last known subject; the server checks it again. */
+    }
   }
 
-  async function saveName(next: string) {
-    const clean = next.trim().slice(0, 40);
-    setName(clean);
-    localStorage.setItem(NAME_KEY, clean);
-    if (!clean) return;
-    await fetch("/api/companion", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ name: clean }),
-    }).catch(() => undefined);
+  async function acceptConsent(improve: boolean) {
+    setAsking(false);
+    if (!subjectRef.current) await refreshSubject();
+    const record = makeConsent(subjectRef.current ?? consentSubject(false, ""), localeRef.current, improve);
+    storeBrowserConsent(record);
+    // Saved while the audio starts, so the tap still unlocks sound on iPhone. talk() waits for it.
+    consentSaveRef.current = saveServerConsent(record);
+    await talk();
   }
 
   async function talk() {
-    if (phase === "connecting") return;
-    if (phase === "speaking") {
-      callRef.current?.interrupt();
-      setPhase("listening");
+    if (phaseRef.current === "connecting") return;
+    if (phaseRef.current === "listening" || phaseRef.current === "speaking") {
+      hangup();
       return;
     }
-    if (phase === "listening") return;
+    setEntered(true);
+
+    if (!subjectRef.current) await refreshSubject();
+    // Without an account there is no voice: invite the person to create one, with no consent or microphone.
+    if (subjectRef.current === consentSubject(false, "")) {
+      const message = billingCopy(localeRef.current).needsAccount;
+      setBlocked("account");
+      setNotice(message);
+      say(message);
+      return;
+    }
+    if (!consentValid(readBrowserConsent(), subjectRef.current ?? undefined)) {
+      setAsking(true);
+      return;
+    }
 
     const run = runRef.current + 1;
     runRef.current = run;
     setNotice("");
-    setLines([]);
+    setBlocked(null);
     setPhase("connecting");
+    const lines = words();
     let audioCtx: AudioContext;
     try {
       audioCtx = new AudioContext();
       await audioCtx.resume();
     } catch {
       setPhase("idle");
-      setNotice("Este navegador no puede abrir el audio.");
+      setNotice(lines.noAudio);
+      say(lines.noAudio);
       return;
     }
     audioRef.current = audioCtx;
@@ -243,18 +325,14 @@ export function Companion() {
     let stream: MediaStream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          channelCount: 1,
-          echoCancellation: true,
-          noiseSuppression: true,
-          autoGainControl: true,
-        },
+        audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
       });
     } catch {
       void audioCtx.close();
       audioRef.current = null;
       setPhase("idle");
-      setNotice("Zallud necesita el micrófono. Permítelo en el navegador y toca Hablar otra vez.");
+      setNotice(lines.needMic);
+      say(lines.needMic);
       return;
     }
     streamRef.current = stream;
@@ -265,18 +343,34 @@ export function Companion() {
       return;
     }
 
-    let payload: VoiceSessionPayload & { expiresAt?: number };
+    let payload: VoiceSessionPayload & {
+      expiresAt?: number;
+      prompt?: { eligible?: boolean; afterSeconds?: number };
+    };
     try {
+      if (consentSaveRef.current) {
+        const saved = await consentSaveRef.current;
+        consentSaveRef.current = null;
+        if (saved !== "ok") {
+          clearBrowserConsent();
+          throw new Error(saved === "account" ? "account" : "unavailable");
+        }
+      }
       const res = await fetch("/api/voice/session", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           name: nameRef.current,
           memories: memoriesRef.current,
+          locale: localeRef.current,
         }),
       });
-      if (res.status === 429) {
-        throw new Error("rate");
+      if (res.status === 429) throw new Error("rate");
+      if (res.status === 403) throw new Error("consent");
+      if (res.status === 402) {
+        const blockedBody = (await res.json().catch(() => null)) as { error?: string } | null;
+        const reason = blockedBody?.error;
+        throw new Error(reason === "quota" || reason === "account" ? reason : "trial_ended");
       }
       if (!res.ok) throw new Error("unavailable");
       payload = (await res.json()) as VoiceSessionPayload & { expiresAt?: number };
@@ -289,27 +383,58 @@ export function Companion() {
       audioRef.current = null;
       setPhase("idle");
       if (error instanceof Error && error.message === "cancelled") return;
-      setNotice(
-        error instanceof Error && error.message === "rate"
-          ? "Hay muchas llamadas seguidas. Espera un momento y toca Hablar otra vez."
-          : "La voz todavía no está lista. Revisa la conexión, o pídele a la familia que configure Grok.",
-      );
+      if (error instanceof Error && error.message === "consent") {
+        clearBrowserConsent();
+        await refreshSubject();
+        setAsking(true);
+        return;
+      }
+      const code = error instanceof Error ? error.message : "";
+      if (code === "trial_ended" || code === "quota" || code === "account") {
+        const copy = billingCopy(localeRef.current);
+        const message = code === "quota" ? copy.blockedQuota : code === "account" ? copy.needsAccount : copy.blockedTrialEnded;
+        setBlocked(code);
+        setNotice(message);
+        say(message);
+        return;
+      }
+      const message = code === "rate" ? lines.rate : lines.voiceDown;
+      setNotice(message);
+      say(message);
       return;
     }
 
     const call = new VoiceCall({
+      greet: lines.greet,
       onPhase: (next) => setPhase(next),
-      onUserText: (text, final) => upsertLine("user", text, final),
-      onAssistantText: (text, final) => upsertLine("assistant", text, final),
+      onUserText: (transcript, final) => {
+        if (final) postTurn("user", transcript);
+      },
+      onAssistantText: (transcript, final) => {
+        if (final) postTurn("assistant", transcript);
+      },
       onUnexpectedClose: () => {
         hangup();
-        setNotice("La llamada se cortó. Toca Hablar para seguir.");
+        const message = words().dropped;
+        setNotice(message);
+        say(message);
       },
-      saveMemory,
+      onTool,
+      onLeave: (url) => {
+        window.location.assign(url);
+      },
     });
     callRef.current = call;
     call.start(audioCtx, stream, payload);
+    tapsRef.current = call.taps();
+    startedAt.current = Date.now();
     setPhase("listening");
+    setBlocked(null);
+
+    if (payload.prompt?.eligible) {
+      const wait = Math.max(0, Number(payload.prompt.afterSeconds) || 0) * 1000;
+      timers.current.push(setTimeout(() => void showSubscribePrompt(run), wait));
+    }
 
     const started = await fetch("/api/sessions", {
       method: "POST",
@@ -321,170 +446,103 @@ export function Companion() {
     if (started && typeof started.id === "string") sessionRef.current = started.id;
 
     if (typeof payload.expiresAt === "number") {
-      const warnIn = payload.expiresAt * 1000 - Date.now() - 70_000;
       const stopIn = payload.expiresAt * 1000 - Date.now() - 20_000;
-      if (warnIn > 0) {
-        timers.current.push(
-          setTimeout(() => {
-            setNotice("La llamada termina en un minuto. Podrás tocar Hablar para seguir.");
-          }, warnIn),
-        );
-      }
       if (stopIn > 0) {
         timers.current.push(
           setTimeout(() => {
             hangup();
-            setNotice("La llamada llegó a su tiempo. Toca Hablar si quieres seguir.");
+            const message = words().timedOut;
+            setNotice(message);
+            say(message);
           }, stopIn),
         );
       }
     }
   }
 
-  async function forget(id: string) {
-    const next = memoriesRef.current.filter((memory) => memory.id !== id);
-    memoriesRef.current = next;
-    setMemories(next);
-    rememberLocal(next);
-    await fetch("/api/memories", {
-      method: "DELETE",
+  async function showSubscribePrompt(run: number) {
+    if (runRef.current !== run || !callRef.current) return;
+    const res = await fetch("/api/billing/prompt", {
+      method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ id }),
-    }).catch(() => undefined);
+      body: JSON.stringify({ locale: localeRef.current }),
+    }).catch(() => null);
+    const data = res && res.ok ? ((await res.json().catch(() => null)) as { show?: boolean; instruction?: string } | null) : null;
+    if (!data?.show || runRef.current !== run || !callRef.current) return;
+    if (data.instruction) callRef.current.nudge(data.instruction);
+    setShowPlans(true);
   }
 
-  function sendDraft(event: FormEvent) {
-    event.preventDefault();
-    const text = draft.trim();
-    if (!text || !callRef.current || phase === "idle" || phase === "connecting") return;
-    setDraft("");
-    upsertLine("user", text, true);
-    callRef.current.sendText(text);
-  }
-
-  const buttonLabel =
-    phase === "connecting"
-      ? "Conectando…"
-      : phase === "speaking"
-        ? "Quiero hablar"
-        : phase === "listening"
-          ? "Te escucho"
-          : "Hablar";
+  const talkLabel = phase === "idle" ? text.talk : phase === "connecting" ? text.connecting : text.end;
 
   return (
-    <main className="shell">
-      <header className="mast">
-        <p className="brand">Zallud</p>
-        <h1>Te acompaño con la voz.</h1>
-      </header>
-
-      <form
-        className="name"
-        onSubmit={(event) => {
-          event.preventDefault();
-          const field = event.currentTarget.elements.namedItem("nombre");
-          const value = field instanceof HTMLInputElement ? field.value : name;
-          void saveName(value);
-        }}
-      >
-        <label htmlFor="nombre">¿Cómo te llamo?</label>
-        <div className="name-row">
-          <input
-            id="nombre"
-            name="nombre"
-            value={name}
-            autoComplete="given-name"
-            maxLength={40}
-            onChange={(event) => setName(event.target.value)}
-            disabled={!ready || phase !== "idle"}
-          />
-          <button type="submit" className="secondary" disabled={!ready || phase !== "idle"}>
-            Guardar
-          </button>
+    <main className={`hero-home${entered || phase !== "idle" ? " in-talk" : ""}`}>
+      <div className="hero-backdrop" aria-hidden="true" />
+      <HeroVideo />
+      <div className="hero-veil" aria-hidden="true" />
+      <div className="hero-top">
+        {/* Ronda 6: el logo circular de Zallud va en el borde superior izquierdo del header. */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img className="hero-logo" src="/logo-hero.webp" alt="Zallud" width={512} height={512} decoding="async" fetchPriority="high" />
+        <div className="hero-top-actions">
+          <LanguageSwitcher />
+          <AccountLink />
         </div>
-      </form>
-
-      <button
-        type="button"
-        className={`talk ${phase}`}
-        onClick={() => void talk()}
-        disabled={phase === "connecting" || phase === "listening"}
-      >
-        {buttonLabel}
-      </button>
-      <p className="hint">Sube el volumen del aparato.</p>
-
-      {phase !== "idle" ? (
-        <button type="button" className="end" onClick={hangup}>
-          Terminar
-        </button>
+      </div>
+      <div className="stage">
+      <h1>
+        <span>
+          {titleMobile[locale][0]}
+          <br className="title-mbr" />
+          {" "}
+          {titleMobile[locale][1]}
+        </span>
+        <span className="title-tail">
+          {titleMobile[locale][2] ? (
+            <>
+              <span className="title-mspace"> </span>
+              {titleMobile[locale][2]}
+              <br className="title-mbr" />
+              {" "}
+            </>
+          ) : (
+            <br className="title-mbr" />
+          )}
+          {titleMobile[locale][3]}
+        </span>
+      </h1>
+      {entered || phase !== "idle" ? (
+        <div className="orbit">
+          <VoiceOrb phase={phase} taps={tapsRef} />
+          <button
+            type="button"
+            className={`mark ${phase}`}
+            aria-label={talkLabel}
+            onClick={() => void talk()}
+            disabled={phase === "connecting"}
+          />
+        </div>
       ) : null}
-
+      <button type="button" className="invite" onClick={() => void talk()} disabled={phase === "connecting"}>
+        {phase === "listening" || phase === "speaking" ? text.end : text.talk}
+      </button>
       <p className="notice" role="status" aria-live="polite">
         {notice}
       </p>
-
-      <section className="transcript" ref={transcriptRef} aria-live="polite">
-        {lines.length === 0 ? (
-          <p className="empty">Aquí vas a leer lo que conversemos.</p>
-        ) : (
-          lines.map((line) => (
-            <p key={line.id} className={line.role}>
-              <span>{line.role === "assistant" ? "Zallud" : "Tú"}</span>
-              {line.text}
-            </p>
-          ))
-        )}
-      </section>
-
-      <form className="write" onSubmit={sendDraft}>
-        <label htmlFor="escrito">O escríbeme</label>
-        <div className="name-row">
-          <input
-            id="escrito"
-            value={draft}
-            maxLength={500}
-            onChange={(event) => setDraft(event.target.value)}
-            disabled={phase === "idle" || phase === "connecting"}
-          />
-          <button
-            type="submit"
-            className="secondary"
-            disabled={phase === "idle" || phase === "connecting" || !draft.trim()}
-          >
-            Enviar
-          </button>
-        </div>
-      </form>
-
-      <section className="memories">
-        <h2>Lo que recuerdo</h2>
-        <p className="quiet">
-          {persisted
-            ? "Zallud guarda lo que le pides recordar."
-            : "Por ahora los recuerdos se quedan en este aparato."}
-        </p>
-        {memories.length === 0 ? (
-          <p className="empty">Pídeme que recuerde un nombre o una fecha.</p>
-        ) : (
-          <ul>
-            {memories.map((memory) => (
-              <li key={memory.id}>
-                <span>{memory.body}</span>
-                <button type="button" onClick={() => void forget(memory.id)}>
-                  Olvidar
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      <p className="safety">
-        Si es una emergencia, llama al 131 en Chile, o al número de emergencias de tu país, y
-        avisa a tu familia. Zallud acompaña. No reemplaza a un médico.
-      </p>
-      <p className="company">Salvazion Inc.</p>
+      {blocked ? (
+        <a className="invite" href={blocked === "account" ? "/account" : "/plans"}>
+          {blocked === "account" ? text.accountTitle || billingCopy(locale).seePlans : billingCopy(locale).seePlans}
+        </a>
+      ) : null}
+      {showPlans ? <PlanPromptCard locale={locale} onClose={() => setShowPlans(false)} /> : null}
+      </div>
+      <HomeFooter />
+      {asking ? (
+        <ConsentGate onAccept={(improve) => void acceptConsent(improve)} onDecline={() => {
+            setAsking(false);
+            setEntered(false);
+          }} />
+      ) : null}
     </main>
   );
 }

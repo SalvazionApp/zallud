@@ -2076,4 +2076,6 @@ body {
 
 .social-signin .gsi-official {
   font-family: Roboto, "Segoe UI", Helvetica, Arial, sans-serif;
+  /* Letra de 16 px en Facebook, Microsoft y X para adultos mayores. El botón de Google (iframe de GIS) no se puede cambiar y queda en 14 px. */
+  font-size: 16px;
 }

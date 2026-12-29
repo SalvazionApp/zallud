@@ -1,24 +1,13 @@
 import type { Metadata, Viewport } from "next";
-import { cookies, headers } from "next/headers";
 import { Poppins } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import { textFor } from "@/lib/copy";
-import { resolveRequestLocale } from "@/lib/geo-locale";
 import { LocaleProvider } from "@/lib/locale-context";
-import { LOCALE_COOKIE, LOCALE_PICK_COOKIE, localeMeta } from "@/lib/locale";
-import "./globals.css";
-import "./legal.css";
+import { localeMeta, type Locale, type LocalePick } from "@/lib/locale";
+import "@/app/globals.css";
+import "@/app/legal.css";
 
-async function currentLocale() {
-  const jar = await cookies();
-  const headerList = await headers();
-  return resolveRequestLocale({
-    saved: jar.get(LOCALE_COOKIE)?.value,
-    pick: jar.get(LOCALE_PICK_COOKIE)?.value,
-    country: headerList.get("x-vercel-ip-country"),
-    region: headerList.get("x-vercel-ip-country-region"),
-  });
-}
+// Documento común a las dos raíces del sitio: app/(site) (dinámica) y app/cached/[locale] (estática).
 
 // Ronda 7c: Poppins (la tipografía del logo) como fuente global de todo el sitio.
 const poppins = Poppins({
@@ -27,14 +16,13 @@ const poppins = Poppins({
   display: "swap",
 });
 
-export const viewport: Viewport = {
+export const siteViewport: Viewport = {
   themeColor: "#000000",
   width: "device-width",
   initialScale: 1,
 };
 
-export async function generateMetadata(): Promise<Metadata> {
-  const { locale } = await currentLocale();
+export function siteMetadata(locale: Locale): Metadata {
   return {
     metadataBase: new URL("https://www.zallud.com"),
     title: "Zallud",
@@ -56,9 +44,17 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const resolved = await currentLocale();
-  const locale = resolved.locale;
+export function RootShell({
+  locale,
+  pick = null,
+  pickFromCookie = false,
+  children,
+}: {
+  locale: Locale;
+  pick?: LocalePick | null;
+  pickFromCookie?: boolean;
+  children: React.ReactNode;
+}) {
   return (
     <html lang={localeMeta[locale].htmlLang}>
       <head>
@@ -73,7 +69,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <meta name="apple-mobile-web-app-status-bar-style" content="black" />
       </head>
       <body className={poppins.className}>
-        <LocaleProvider initialLocale={locale} initialPick={resolved.pick}>
+        <LocaleProvider initialLocale={locale} initialPick={pick} pickFromCookie={pickFromCookie}>
           {children}
         </LocaleProvider>
         <Analytics />

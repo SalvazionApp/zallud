@@ -17,7 +17,7 @@ test("health is a liveness probe with no store", async () => {
 });
 
 test("the public site is www.zallud.com", () => {
-  const layout = readFileSync(new URL("../app/layout.tsx", import.meta.url), "utf8");
+  const layout = ["../app/(site)/layout.tsx", "../components/RootShell.tsx" ].map((f) => readFileSync(new URL(f, import.meta.url), "utf8")).join("\n");
   const config = readFileSync(new URL("../next.config.ts", import.meta.url), "utf8");
   assert.match(layout, /https:\/\/www\.zallud\.com/);
   assert.match(config, /www\.zallud\.com/);
@@ -33,7 +33,7 @@ test("the browser may use the microphone, location for language, and Grok Voice"
   assert.ok(policy?.value.includes("payment=()"));
   assert.ok(csp?.value.includes("wss://api.grok.com"));
   assert.ok(csp?.value.includes("https://api.grok.com"));
-  const layout = readFileSync(new URL("../app/layout.tsx", import.meta.url), "utf8");
+  const layout = ["../app/(site)/layout.tsx", "../components/RootShell.tsx" ].map((f) => readFileSync(new URL(f, import.meta.url), "utf8")).join("\n");
   assert.match(layout, /x-vercel-ip-country/);
   assert.match(layout, /resolveRequestLocale/);
 });
@@ -114,7 +114,7 @@ test("billing stays on the server and does not echo the provider", () => {
 
 test("install icons fill the square and stay on a black background", () => {
   const manifest = readFileSync(new URL("../public/manifest.webmanifest", import.meta.url), "utf8");
-  const layout = readFileSync(new URL("../app/layout.tsx", import.meta.url), "utf8");
+  const layout = ["../app/(site)/layout.tsx", "../components/RootShell.tsx" ].map((f) => readFileSync(new URL(f, import.meta.url), "utf8")).join("\n");
   assert.match(manifest, /"background_color": "#000000"/);
   assert.match(manifest, /"purpose": "maskable"/);
   assert.match(manifest, /\/icon-maskable-512\.png/);

@@ -28,6 +28,17 @@ function readCookie(name: string) {
   return match ? decodeURIComponent(match[1]) : null;
 }
 
+/** En las páginas estáticas por idioma, la elección guardada se lee de las mismas cookies que usó middleware.ts. */
+function cookiePickFor(locale: Locale): LocalePick | null {
+  if (typeof document === "undefined") return null;
+  try {
+    const pick = readCookie(LOCALE_PICK_COOKIE);
+    return isLocalePick(pick) && readCookie(LOCALE_COOKIE) === locale ? pick : null;
+  } catch {
+    return null;
+  }
+}
+
 function persist(locale: Locale, pick: LocalePick) {
   document.cookie = `${LOCALE_COOKIE}=${locale}; path=/; max-age=31536000; samesite=lax`;
   document.cookie = `${LOCALE_PICK_COOKIE}=${pick}; path=/; max-age=31536000; samesite=lax`;
@@ -75,13 +86,17 @@ function locateLocale() {
 
 export function LocaleProvider({
   initialLocale,
-  initialPick = null,
+  initialPick: givenPick = null,
+  pickFromCookie = false,
   children,
 }: {
   initialLocale: Locale;
   initialPick?: LocalePick | null;
+  pickFromCookie?: boolean;
   children: React.ReactNode;
 }) {
+  // Solo se usa en refs y efectos, así que el HTML hidratado es el mismo que el del servidor.
+  const [initialPick] = useState<LocalePick | null>(() => (pickFromCookie ? cookiePickFor(initialLocale) : givenPick));
   const [locale, setLocaleState] = useState<Locale>(initialLocale);
   const pickedByUser = useRef(initialPick === "user");
 

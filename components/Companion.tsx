@@ -235,12 +235,12 @@ export function Companion() {
       return { ok, siguiente: ok ? lines.memorySaved : lines.memoryFailed };
     }
     if (name === "entrar_gmail") {
-      const res = await fetch("/api/auth/google", { method: "POST" });
-      const data = (await res.json().catch(() => null)) as { url?: string } | null;
-      if (!res.ok || !data?.url?.startsWith("https://")) {
-        return { ok: false, siguiente: lines.accountDown };
-      }
-      return { ok: true, siguiente: lines.gmailOpen, leaveUrl: data.url };
+      // El botón oficial de Google necesita un toque de la persona: la llevamos a /account.
+      return {
+        ok: true,
+        siguiente: signedInRef.current ? lines.accountOpen : lines.gmailOpen,
+        leaveUrl: `${window.location.origin}/account`,
+      };
     }
     if (name === "abrir_cuenta") {
       return {

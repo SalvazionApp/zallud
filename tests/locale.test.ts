@@ -114,3 +114,17 @@ test("GPS picks a language only from a clear place, and the point is not stored"
   assert.match(provider, /geolocation\.getCurrentPosition/);
   assert.match(provider, /enableHighAccuracy: true/);
 });
+
+test("cached public pages keep the same language choice", async () => {
+  const { cachedPath, publicPath, CACHED_PAGES } = await import("../lib/cached-pages");
+  assert.equal(cachedPath("/", "fr"), "/cached/fr");
+  assert.equal(cachedPath("/privacy", "en"), "/cached/en/privacy");
+  assert.equal(cachedPath("/account", "en"), null);
+  for (const page of CACHED_PAGES) assert.equal(publicPath(cachedPath(page, "it")!), page);
+  assert.equal(publicPath("/cached/es//evil.example"), "/");
+  assert.equal(publicPath("/"), null);
+  const mw = readFileSync(new URL("../middleware.ts", import.meta.url), "utf8");
+  for (const page of CACHED_PAGES) assert.ok(mw.includes(`"${page}"`));
+  assert.match(mw, /resolveRequestLocale/);
+  assert.match(mw, /x-vercel-ip-country-region/);
+});

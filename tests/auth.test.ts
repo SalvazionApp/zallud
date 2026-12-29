@@ -109,3 +109,16 @@ test("google GIS: the exchange stays on the server and CSP allows only the GIS p
   assert.match(csp, /frame-src 'self' https:\/\/accounts\.google\.com\/gsi\//);
   assert.match(csp, /frame-ancestors 'none'/);
 });
+
+test("the voice command for Gmail opens /account, where the Google button is", async () => {
+  const { copy } = await import("../lib/copy");
+  const home = readFileSync(new URL("../components/Companion.tsx", import.meta.url), "utf8");
+  const button = readFileSync(new URL("../components/GoogleSignInButton.tsx", import.meta.url), "utf8");
+  assert.doesNotMatch(home, /\/api\/auth\/google/);
+  assert.match(home, /entrar_gmail[\s\S]{0,300}lines\.gmailOpen,\s*leaveUrl: `\$\{window\.location\.origin\}\/account`/);
+  const labels = { es: "Continuar con Google", en: "Continue with Google", fr: "Continuer avec Google", it: "Continua con Google", pt: "Continuar com o Google" } as const;
+  for (const [locale, label] of Object.entries(labels)) {
+    assert.ok(button.includes(label));
+    assert.ok(copy[locale as keyof typeof labels].gmailOpen.includes(label));
+  }
+});

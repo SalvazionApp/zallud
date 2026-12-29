@@ -492,7 +492,7 @@ export function buildSession(
       {
         type: "function" as const,
         name: "entrar_gmail",
-        description: "Abre el ingreso con Gmail. Úsala solo después de que la persona diga que sí.",
+        description: "Abre la página para entrar, donde está el botón Continuar con Google. Úsala solo después de que la persona diga que sí.",
         parameters: { type: "object", properties: {} },
       },
       {

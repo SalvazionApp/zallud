@@ -2404,3 +2404,28 @@ html.tab-hidden .logo-neon::after {
     transition: none;
   }
 }
+
+/* Ronda 16: sin subrayado en los CTA de las tarjetas de planes ni en el copyright de Salvazion. */
+.plan-card a.invite,
+.plan-card a.invite:hover,
+.plan-card a.invite:focus,
+.plan-card a.invite:focus-visible,
+.plan-card button.invite,
+.plan-card button.invite:hover,
+.plan-card button.invite:focus,
+.plan-card button.invite:focus-visible {
+  text-decoration: none;
+}
+.home-rights a,
+.home-rights a:hover,
+.home-rights a:focus,
+.legal-rights a,
+.legal-rights a:hover,
+.legal-rights a:focus {
+  text-decoration: none;
+}
+.home-rights a:hover,
+.legal-rights a:hover {
+  color: #fff;
+  opacity: 0.92;
+}

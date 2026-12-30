@@ -61,3 +61,11 @@
 .legal h1 + p {
   text-align: center;
 }
+.legal-footer .legal-rights a,
+.legal-footer .legal-rights a:hover,
+.legal-footer .legal-rights a:focus {
+  text-decoration: none;
+}
+.legal-footer .legal-rights a:hover {
+  opacity: 0.82;
+}

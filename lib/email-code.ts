@@ -114,26 +114,23 @@ export async function issueEmailLoginCode(
   const ipHash = hashClientIp(ip);
   if (!db || !ipHash) return { status: "unavailable" };
 
-  const since = new Date(Date.now() - 10 * 60 * 1000).toISOString();
-  const [byEmail, byIp] = await Promise.all([
-    db.from("email_login_codes").select("id", { count: "exact", head: true }).eq("email", email).gte("created_at", since),
-    db.from("email_login_codes").select("id", { count: "exact", head: true }).eq("ip_hash", ipHash).gte("created_at", since),
-  ]);
-  if (byEmail.error || byIp.error) return { status: "unavailable" };
-  if ((byEmail.count ?? 0) >= 3 || (byIp.count ?? 0) >= 8) return { status: "rate" };
-
+  const expiresAt = new Date(Date.now() + LOGIN_CODE_MINUTES * 60 * 1000).toISOString();
   const code = generateLoginCode();
   const codeHash = hashLoginCode(email, code);
   if (!codeHash) return { status: "unavailable" };
-
-  const expiresAt = new Date(Date.now() + LOGIN_CODE_MINUTES * 60 * 1000).toISOString();
-  const { data: inserted, error } = await db
-    .from("email_login_codes")
-    .insert({ email, code_hash: codeHash, ip_hash: ipHash, expires_at: expiresAt, max_attempts: LOGIN_CODE_MAX_ATTEMPTS })
-    .select("id")
-    .single();
-  if (error || !inserted) return { status: "unavailable" };
-
+  // Emisión atómica en BD: límites por correo e IP serializados y códigos anteriores anulados.
+  const { data: issued, error } = await db.rpc("issue_email_login_code", {
+    p_email: email,
+    p_ip_hash: ipHash,
+    p_code_hash: codeHash,
+    p_expires_at: expiresAt,
+    p_max_attempts: LOGIN_CODE_MAX_ATTEMPTS,
+  });
+  const issuedRow = issued && typeof issued === "object" ? (issued as Record<string, unknown>) : null;
+  if (error || !issuedRow) return { status: "unavailable" };
+  if (issuedRow.status === "rate") return { status: "rate" };
+  if (issuedRow.status !== "ok" || typeof issuedRow.id !== "string") return { status: "unavailable" };
+  const inserted = { id: issuedRow.id };
   const mail = loginCodeMail(code);
   const sent = await sendBrandedMail({ to: email, ...mail, idempotencyKey: `zallud-otp-${inserted.id}`, timeoutMs: 8000 });
   if (!sent.ok) {
@@ -150,44 +147,8 @@ export async function consumeEmailLoginCode(
   const db = getSupabase();
   const expected = hashLoginCode(email, code);
   if (!db || !expected) return "unavailable";
-
-  const { data: row, error } = await db
-    .from("email_login_codes")
-    .select("id, code_hash, attempts, max_attempts, expires_at, used_at")
-    .eq("email", email)
-    .is("used_at", null)
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-
-  if (error) return "unavailable";
-  if (!row) return "invalid";
-  if (Date.parse(String(row.expires_at)) <= Date.now()) return "invalid";
-  const attempts = Number(row.attempts) || 0;
-  const maxAttempts = Number(row.max_attempts) || LOGIN_CODE_MAX_ATTEMPTS;
-  if (attempts >= maxAttempts) return "invalid";
-
-  // Incrementa intentos primero para evitar carreras por fuerza bruta.
-  const { data: bumped, error: bumpErr } = await db
-    .from("email_login_codes")
-    .update({ attempts: attempts + 1 })
-    .eq("id", row.id)
-    .eq("attempts", attempts)
-    .is("used_at", null)
-    .select("id");
-  if (bumpErr || !bumped?.length) return "invalid";
-
-  const a = Buffer.from(expected);
-  const b = Buffer.from(String(row.code_hash || ""));
-  if (a.length !== b.length || !timingSafeEqual(a, b)) return "invalid";
-
-  const { data: used, error: useErr } = await db
-    .from("email_login_codes")
-    .update({ used_at: new Date().toISOString() })
-    .eq("id", row.id)
-    .is("used_at", null)
-    .select("id");
-  if (useErr || !used?.length) return "invalid";
-
-  return "ok";
+  // Consumo atómico en BD: solo vale el código más reciente, cada intento cuenta y es de un solo uso.
+  const { data, error } = await db.rpc("consume_email_login_code", { p_email: email, p_code_hash: expected });
+  if (error || !data || typeof data !== "object") return "unavailable";
+  return (data as Record<string, unknown>).status === "ok" ? "ok" : "invalid";
 }

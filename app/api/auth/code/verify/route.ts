@@ -33,8 +33,11 @@ export async function POST(req: Request) {
   if (!admin || !supabase) return Response.json({ error: "unavailable" }, { status: 503 });
 
   // Si es una persona nueva, crea primero la cuenta ya confirmada (acaba de demostrar acceso a su correo).
-  await admin.auth.admin.createUser({ email, email_confirm: true }).catch(() => undefined);
+  // Si ya existía una cuenta SIN confirmar (alguien pudo registrarla antes con otra contraseña),
+  // al confirmarla con el código se anula esa contraseña para evitar un secuestro previo de la cuenta.
+  const created = await admin.auth.admin.createUser({ email, email_confirm: true }).catch(() => null);
   const link = await admin.auth.admin.generateLink({ type: "magiclink", email });
+  const existedUnconfirmed = Boolean(created?.error) && !link.data?.user?.email_confirmed_at;
   const hashed = link.data?.properties?.hashed_token || "";
   const verifyType = link.data?.properties?.verification_type === "signup" ? "signup" : "magiclink";
   if (link.error || !hashed) {
@@ -46,6 +49,16 @@ export async function POST(req: Request) {
   if (verified.error || !verified.data.user) {
     console.error(JSON.stringify({ service: "zallud", route: "auth-code", code: "verify" }));
     return Response.json({ error: "unavailable" }, { status: 503 });
+  }
+  if (existedUnconfirmed && verified.data.user.id) {
+    const rotated = await admin.auth.admin.updateUserById(verified.data.user.id, {
+      password: crypto.randomUUID() + crypto.randomUUID(),
+    });
+    if (rotated.error) {
+      console.error(JSON.stringify({ service: "zallud", route: "auth-code", code: "rotate" }));
+      await supabase.auth.signOut().catch(() => undefined);
+      return Response.json({ error: "unavailable" }, { status: 503 });
+    }
   }
   await actor();
   return Response.json({ ok: true, next }, { headers: { "Cache-Control": "no-store" } });

@@ -143,6 +143,7 @@ export async function inspectGuestHandoff(deviceId: string, userId: string): Pro
     .eq("device_id", deviceId)
     .maybeSingle();
   if (!trial || trial.handoff_user_id) return empty;
+  if (!(await accountCreatedForTrial(db, deviceId, userId))) return empty;
 
   const [companion, memories, sessions] = await Promise.all([
     db.from("companions").select("display_name, user_id").eq("id", deviceId).maybeSingle(),
@@ -180,6 +181,11 @@ export async function applyGuestHandoff(
     .is("handoff_user_id", null)
     .select("device_id");
   if (claimError || !claimed?.length) return { ok: false };
+  if (action === "move" && !(await accountCreatedForTrial(db, deviceId, userId))) {
+    // La cuenta ya existía antes de la prueba: no se traspasan datos; se descartan.
+    await db.from("companions").delete().eq("id", deviceId).is("user_id", null);
+    return { ok: true, moved: false };
+  }
 
   const { data: guest } = await db
     .from("companions")
@@ -207,4 +213,29 @@ export async function applyGuestHandoff(
   // Borra la fila anónima (y por cascada cualquier resto no traspasado, incluido el consentimiento de invitado).
   await db.from("companions").delete().eq("id", deviceId).is("user_id", null);
   return { ok: true, moved: action === "move" };
+}
+
+/** Libera un reclamo de prueba sin cuenta si no se pudo emitir el token de voz. Falla en silencio si la BD no responde. */
+export async function releaseGuestTrial(deviceId: string, reused: boolean): Promise<void> {
+  if (!UUID.test(deviceId)) return;
+  const db = getSupabase();
+  if (!db) return;
+  const { error } = await db.rpc("release_guest_trial", { p_device_id: deviceId, p_reused: reused });
+  if (error) console.error(JSON.stringify({ service: "zallud", route: "guest-trial", code: "release_failed" }));
+}
+
+/** Solo una cuenta creada durante o después de la prueba sin cuenta de este dispositivo puede recibir sus datos. */
+async function accountCreatedForTrial(
+  db: NonNullable<ReturnType<typeof getSupabase>>,
+  deviceId: string,
+  userId: string,
+): Promise<boolean> {
+  const [{ data: trial }, user] = await Promise.all([
+    db.from("guest_trials").select("started_at").eq("device_id", deviceId).maybeSingle(),
+    db.auth.admin.getUserById(userId),
+  ]);
+  const started = Date.parse(String(trial?.started_at || ""));
+  const created = Date.parse(String(user.data?.user?.created_at || ""));
+  if (!Number.isFinite(started) || !Number.isFinite(created)) return false;
+  return created >= started - 60_000;
 }

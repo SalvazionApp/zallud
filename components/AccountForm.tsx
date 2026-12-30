@@ -394,9 +394,6 @@ export function AccountForm({
           <a className="invite account-home" href="/cuidado">
             {care.openBoard}
           </a>
-          <a className="invite account-home" href="/app">
-            {text.backHome}
-          </a>
           <button type="button" className="account-switch" onClick={() => void leave()} disabled={busy}>
             {text.signOut}
           </button>
@@ -632,11 +629,6 @@ export function AccountForm({
       <p className="notice" role="status" aria-live="polite">
         {notice}
       </p>
-      {!embedded && !signedEmail ? (
-        <a className="account-back" href="/app">
-          {text.backHome}
-        </a>
-      ) : null}
       {!embedded ? <LegalFooter /> : null}
     </Frame>
   );

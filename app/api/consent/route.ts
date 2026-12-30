@@ -45,9 +45,17 @@ export async function DELETE(req: Request) {
   const limited = rateLimit(`consent-revoke:${clientIp(req)}`, 20, 10 * 60 * 1000);
   if (!limited.ok) return reply({ error: "rate" }, 429);
   const access = await actor();
-  // Signed out: nothing can be withdrawn here. The page asks the person to sign in.
-  if (!access.signedIn) return reply({ error: "auth" }, 401);
+  // Signed out without a verified device: nothing can be withdrawn here. The page asks the person to sign in.
+  if (!access.signedIn && !access.verifiedDevice) return reply({ error: "auth" }, 401);
   const onlyImprove = new URL(req.url).searchParams.get("scope") === "improve";
+  if (!access.signedIn) {
+    // Invitado: puede retirar su propio consentimiento y se borran los datos de su prueba sin cuenta.
+    const db = getSupabase();
+    if (!db) return reply({ error: "unavailable" }, 503);
+    if (onlyImprove) return reply({ ok: true });
+    const { error } = await db.from("companions").delete().eq("id", access.id).is("user_id", null);
+    return error ? reply({ error: "unavailable" }, 503) : reply({ ok: true });
+  }
   const ok = onlyImprove ? await withdrawImprove(access.id) : await revokeConsent(access.id);
   return ok ? reply({ ok: true }) : reply({ error: "unavailable" }, 503);
 }

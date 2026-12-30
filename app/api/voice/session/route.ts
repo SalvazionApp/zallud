@@ -1,6 +1,6 @@
 import { consentRequired, hasConsent } from "@/lib/consent-server";
 import { actor } from "@/lib/companion-id";
-import { claimGuestTrial } from "@/lib/guest-trial";
+import { claimGuestTrial, releaseGuestTrial } from "@/lib/guest-trial";
 import { FIRST_PROMPT_SECONDS } from "@/lib/plans";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { loadAccess, loadCompanion } from "@/lib/store";
@@ -41,6 +41,7 @@ export async function POST(req: Request) {
 
   const body = await req.json().catch(() => ({}));
   const access = await actor();
+  let guestClaim: { deviceId: string; reused: boolean } | null = null;
 
   let brief: VoiceBrief;
   let tokenSeconds = TOKEN_SECONDS;
@@ -73,6 +74,7 @@ export async function POST(req: Request) {
       );
     }
 
+    guestClaim = { deviceId: access.id, reused: claimed.reused };
     tokenSeconds = claimed.remainingSeconds;
     guestLimit = {
       limitSeconds: claimed.remainingSeconds,
@@ -156,6 +158,7 @@ export async function POST(req: Request) {
     });
   } catch {
     console.error(JSON.stringify({ service: "zallud", route: "voice", code: "timeout" }));
+    if (guestClaim) await releaseGuestTrial(guestClaim.deviceId, guestClaim.reused);
     return Response.json({ error: "unavailable" }, { status: 503 });
   }
 
@@ -169,6 +172,8 @@ export async function POST(req: Request) {
         status: upstream.status,
       }),
     );
+    // Si no hubo token, la prueba sin cuenta no se consume: se libera el reclamo y los topes.
+    if (guestClaim) await releaseGuestTrial(guestClaim.deviceId, guestClaim.reused);
     return Response.json({ error: "unavailable" }, { status: 503 });
   }
 

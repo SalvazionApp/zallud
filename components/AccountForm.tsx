@@ -9,8 +9,9 @@ import { billingCopy } from "@/lib/billing-copy";
 import { careText } from "@/lib/care-copy";
 import { textFor } from "@/lib/copy";
 import { useLocale } from "@/lib/locale-context";
+import { authEmailText } from "@/lib/auth-email-copy";
 
-type Mode = "signup" | "login";
+type Mode = "signup" | "login" | "forgot" | "check";
 
 export function AccountForm({
   next = "/",
@@ -24,6 +25,7 @@ export function AccountForm({
   const { locale } = useLocale();
   const text = textFor(locale);
   const care = careText(locale);
+  const mail = authEmailText(locale);
   const after = next === "/cuidado" ? "/cuidado" : "/?aviso=hola";
   const [mode, setMode] = useState<Mode>("signup");
   const [email, setEmail] = useState("");
@@ -33,6 +35,7 @@ export function AccountForm({
   const [busy, setBusy] = useState(false);
   const [signedEmail, setSignedEmail] = useState("");
   const [familyCode, setFamilyCode] = useState("");
+  const [pendingEmail, setPendingEmail] = useState("");
 
   useEffect(() => {
     let cancelled = false;
@@ -120,8 +123,52 @@ export function AccountForm({
     }
   }
 
+  async function submitForgot(event: FormEvent) {
+    event.preventDefault();
+    setNotice("");
+    setBusy(true);
+    try {
+      const res = await fetch("/api/auth/recover", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ email }),
+      });
+      const data = (await res.json().catch(() => null)) as { error?: string } | null;
+      if (res.ok) setNotice(mail.sentNeutral);
+      else if (data?.error === "email") setNotice(text.emailBad);
+      else if (data?.error === "rate") setNotice(mail.tooMany);
+      else if (data?.error === "mail") setNotice(mail.mailFailed);
+      else setNotice(text.accountDown);
+    } catch {
+      setNotice(text.accountDown);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function resendConfirmation() {
+    setBusy(true);
+    try {
+      const res = await fetch("/api/auth/resend", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ email: pendingEmail }),
+      });
+      const data = (await res.json().catch(() => null)) as { error?: string } | null;
+      if (res.ok) setNotice(mail.resent);
+      else if (data?.error === "rate") setNotice(mail.tooMany);
+      else if (data?.error === "mail") setNotice(mail.mailFailed);
+      else setNotice(text.accountDown);
+    } catch {
+      setNotice(text.accountDown);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function submit(event: FormEvent) {
     event.preventDefault();
+    if (mode === "forgot") return submitForgot(event);
     setNotice("");
     if (mode === "signup" && password.length < 8) {
       setNotice(text.passwordShort);
@@ -138,7 +185,14 @@ export function AccountForm({
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ email, password }),
       });
-      const data = (await res.json().catch(() => null)) as { error?: string } | null;
+      const data = (await res.json().catch(() => null)) as { error?: string; confirm?: boolean } | null;
+      if (res.ok && mode === "signup" && data?.confirm) {
+        setPendingEmail(email.trim().toLowerCase());
+        setPassword("");
+        setConfirm("");
+        setMode("check");
+        return;
+      }
       if (res.ok) {
         window.location.assign(after);
         return;
@@ -147,6 +201,11 @@ export function AccountForm({
       else if (data?.error === "password") setNotice(text.passwordShort);
       else if (data?.error === "exists") setNotice(text.accountExists);
       else if (data?.error === "credentials") setNotice(text.badCredentials);
+      else if (data?.error === "unconfirmed") {
+        setPendingEmail(email.trim().toLowerCase());
+        setNotice(mail.unconfirmed);
+      } else if (data?.error === "rate") setNotice(mail.tooMany);
+      else if (data?.error === "mail") setNotice(mail.mailFailed);
       else setNotice(text.accountDown);
     } catch {
       setNotice(text.accountDown);
@@ -202,6 +261,57 @@ export function AccountForm({
           </a>
           <button type="button" className="account-switch" onClick={() => void leave()} disabled={busy}>
             {text.signOut}
+          </button>
+        </>
+      ) : mode === "check" ? (
+        <>
+          <h2 className="account-subtitle">{mail.checkTitle}</h2>
+          <p className="account-lead">{mail.checkLead}</p>
+          <p className="account-email">{pendingEmail}</p>
+          <button type="button" className="invite" onClick={() => void resendConfirmation()} disabled={busy}>
+            {mail.resend}
+          </button>
+          <button
+            type="button"
+            className="account-switch"
+            onClick={() => {
+              setMode("login");
+              setNotice("");
+            }}
+          >
+            {mail.backToSignIn}
+          </button>
+        </>
+      ) : mode === "forgot" ? (
+        <>
+          <h2 className="account-subtitle">{mail.forgotTitle}</h2>
+          <p className="account-lead">{mail.forgotLead}</p>
+          <form className="account-form" onSubmit={(event) => void submitForgot(event)}>
+            <label>
+              {text.emailLabel}
+              <input
+                type="email"
+                name="email"
+                autoComplete="email"
+                inputMode="email"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                required
+              />
+            </label>
+            <button type="submit" className="invite" disabled={busy}>
+              {mail.sendLink}
+            </button>
+          </form>
+          <button
+            type="button"
+            className="account-switch"
+            onClick={() => {
+              setMode("login");
+              setNotice("");
+            }}
+          >
+            {mail.backToSignIn}
           </button>
         </>
       ) : (
@@ -261,6 +371,23 @@ export function AccountForm({
               {mode === "signup" ? text.createAccount : text.enterAccount}
             </button>
           </form>
+          {mode === "login" ? (
+            <button
+              type="button"
+              className="account-switch account-forgot"
+              onClick={() => {
+                setMode("forgot");
+                setNotice("");
+              }}
+            >
+              {mail.forgot}
+            </button>
+          ) : null}
+          {notice === mail.unconfirmed && pendingEmail ? (
+            <button type="button" className="account-switch" onClick={() => void resendConfirmation()} disabled={busy}>
+              {mail.resend}
+            </button>
+          ) : null}
           <button
             type="button"
             className="account-switch"

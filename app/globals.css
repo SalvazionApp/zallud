@@ -3122,3 +3122,16 @@ html.tab-hidden .logo-neon::after {
     line-height: 1;
   }
 }
+
+/* Confirmación de correo y recuperación de contraseña */
+.account h2.account-subtitle {
+  margin: 0.2rem 0 0.6rem;
+  font-size: clamp(1.3rem, 5vw, 1.6rem);
+  font-weight: 600;
+}
+.account .account-forgot {
+  margin-top: 0.6rem;
+}
+.account > .invite {
+  width: min(100%, 22rem);
+}

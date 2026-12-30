@@ -3880,3 +3880,13 @@ html:has(> body > .site-page > .site-body > main.account) > body {
     padding-bottom: .1rem;
   }
 }
+
+/* Escritorio: la introducción de la cuenta ocupa una línea sin cambiar
+   la alineación entre Google y los campos. */
+@media (min-width: 960px) {
+  .site-page.site-page.site-page > .site-body > main.account:not(.plans):has(> form.account-form) > p.account-lead {
+    justify-self: center;
+    width: min(38rem, calc(100vw - 2rem));
+    text-align: center;
+  }
+}

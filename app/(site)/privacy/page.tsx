@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { LegalPage } from "@/components/LegalPage";
-import { LEGAL_DRAFT, PRIVACY_MD } from "@/lib/legal-content";
+import { LEGAL_DRAFT } from "@/lib/legal-content";
 
 export const metadata: Metadata = {
   title: "Privacy | Zallud",
@@ -9,5 +9,5 @@ export const metadata: Metadata = {
 };
 
 export default function Page() {
-  return <LegalPage md={PRIVACY_MD} consent />;
+  return <LegalPage doc="privacy" consent />;
 }

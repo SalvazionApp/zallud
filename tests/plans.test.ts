@@ -27,8 +27,8 @@ test("there are three monthly plans with the minutes Cristian defined, and no fr
   assert.equal(PAID_PLANS.hermano.monthlyMinutes, 720);
   assert.equal(planName("companero", "es"), "Compañero");
   assert.equal(planName("companero", "en"), "Partner");
-  assert.equal(planName("amigo", "fr"), "Friend");
-  assert.equal(planName("hermano", "pt"), "Brother");
+  assert.equal(planName("amigo", "fr"), "Ami");
+  assert.equal(planName("hermano", "pt"), "Irmão");
 });
 
 test("Mercado Pago amounts are CLP and can be overridden by env", () => {
@@ -106,7 +106,7 @@ test("the first-conversation prompt is localized and names the three plans", () 
   assert.match(firstConversationPrompt("es"), /Compañero/);
   assert.match(firstConversationPrompt("es"), /Hermano/);
   assert.match(firstConversationPrompt("en"), /Partner/);
-  assert.match(firstConversationPrompt("it"), /Brother/);
+  assert.match(firstConversationPrompt("it"), /Fratello/);
 });
 
 test("payments stay off until each provider has its key and webhook secret", () => {

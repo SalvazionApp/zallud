@@ -32,7 +32,7 @@ export const PAID_PLANS: Record<PaidPlanId, PaidPlan> = {
     stripePriceEnv: "STRIPE_PRICE_COMPANERO",
     mercadoPagoClpEnv: "MERCADOPAGO_CLP_COMPANERO",
     mercadoPagoClpDefault: 39990,
-    names: { es: "Compañero", en: "Partner", fr: "Partner", it: "Partner", pt: "Partner" },
+    names: { es: "Compañero", en: "Partner", fr: "Compagnon", it: "Compagno", pt: "Companheiro" },
   },
   amigo: {
     id: "amigo",
@@ -42,7 +42,7 @@ export const PAID_PLANS: Record<PaidPlanId, PaidPlan> = {
     stripePriceEnv: "STRIPE_PRICE_AMIGO",
     mercadoPagoClpEnv: "MERCADOPAGO_CLP_AMIGO",
     mercadoPagoClpDefault: 80990,
-    names: { es: "Amigo", en: "Friend", fr: "Friend", it: "Friend", pt: "Friend" },
+    names: { es: "Amigo", en: "Friend", fr: "Ami", it: "Amico", pt: "Amigo" },
   },
   hermano: {
     id: "hermano",
@@ -52,7 +52,7 @@ export const PAID_PLANS: Record<PaidPlanId, PaidPlan> = {
     stripePriceEnv: "STRIPE_PRICE_HERMANO",
     mercadoPagoClpEnv: "MERCADOPAGO_CLP_HERMANO",
     mercadoPagoClpDefault: 120990,
-    names: { es: "Hermano", en: "Brother", fr: "Brother", it: "Brother", pt: "Brother" },
+    names: { es: "Hermano", en: "Brother", fr: "Frère", it: "Fratello", pt: "Irmão" },
   },
 };
 

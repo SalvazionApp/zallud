@@ -2104,3 +2104,36 @@ body {
   width: 36px;
   height: 36px;
 }
+
+/* Ronda 11: Poppins en títulos, encabezados de planes, precios, botones y etiquetas destacadas
+   de /plans, /account, /privacy y /terms. Pesos 600 y 700 en títulos. No cambia el home ni los botones de ingreso. */
+.account h1,
+.plans h1,
+.legal h1,
+.legal h2,
+.legal h3,
+.plan-card h2,
+.plan-prompt h2,
+.consent h2 {
+  font-family: inherit;
+  font-weight: 700;
+}
+.plan-price,
+.plan-card h2,
+.account-code {
+  font-weight: 700;
+}
+.account-form label,
+.account-lead,
+.plans-state,
+.plan-current {
+  font-weight: 600;
+}
+.account .invite,
+.plans .invite,
+.account-home,
+.consent-accept,
+.consent-decline {
+  font-family: inherit;
+  font-weight: 700;
+}

@@ -171,9 +171,48 @@ export function AccountForm({
       }
     }
 
-    function onStorage(event: StorageEvent) {
-      if (event.key === "zallud_confirmed" && event.newValue) void checkConfirmation(true);
+    let previous = "";
+    try {
+      previous = localStorage.getItem("zallud_confirmed") || "";
+    } catch {
+      /* Storage events and BroadcastChannel may still work. */
     }
+    function notified() {
+      try {
+        previous = localStorage.getItem("zallud_confirmed") || previous;
+      } catch {
+        /* Continue without storage. */
+      }
+    }
+    function onStorage(event: StorageEvent) {
+      if (event.key === "zallud_confirmed" && event.newValue) {
+        notified();
+        void checkConfirmation(true);
+      }
+    }
+    let channel: BroadcastChannel | null = null;
+    try {
+      channel = new BroadcastChannel("zallud-confirm");
+      channel.onmessage = () => {
+        notified();
+        void checkConfirmation(true);
+      };
+    } catch {
+      channel = null;
+    }
+    // Algunos navegadores no entregan el evento si la otra pestaña navega de inmediato.
+    // Esta comprobación solo lee el almacenamiento local; consulta la sesión únicamente si hubo confirmación.
+    const timer = window.setInterval(() => {
+      try {
+        const current = localStorage.getItem("zallud_confirmed") || "";
+        if (current && current !== previous) {
+          previous = current;
+          void checkConfirmation(true);
+        }
+      } catch {
+        /* Nothing to check. */
+      }
+    }, 1000);
     function onFocus() {
       if (Date.now() - lastCheck > 15000) void checkConfirmation();
     }
@@ -182,6 +221,8 @@ export function AccountForm({
     document.addEventListener("visibilitychange", onFocus);
     return () => {
       cancelled = true;
+      window.clearInterval(timer);
+      channel?.close();
       window.removeEventListener("storage", onStorage);
       window.removeEventListener("focus", onFocus);
       document.removeEventListener("visibilitychange", onFocus);

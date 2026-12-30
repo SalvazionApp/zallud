@@ -45,6 +45,13 @@ export function ConfirmEmail() {
         } catch {
           /* The confirmation still opens the app in this tab. */
         }
+        try {
+          const channel = new BroadcastChannel("zallud-confirm");
+          channel.postMessage("confirmed");
+          channel.close();
+        } catch {
+          /* localStorage remains the fallback. */
+        }
         const care = new URLSearchParams(window.location.search).get("next") === "/cuidado";
         window.location.assign(care ? "/cuidado" : "/app?aviso=hola");
         return;

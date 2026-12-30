@@ -35,9 +35,11 @@ test("signup and login stay on the server and never echo the password", () => {
     assert.doesNotMatch(source, /signed\.error\.message/);
   }
   const signup = readFileSync(new URL("../app/api/auth/signup/route.ts", import.meta.url), "utf8");
-  assert.match(signup, /admin\.createUser/);
-  assert.match(signup, /email_confirm: true/);
-  assert.match(signup, /signInWithPassword/);
+  assert.match(signup, /admin\.generateLink/);
+  assert.match(signup, /type: "signup"/);
+  assert.match(signup, /sendAccountMail\("confirm"/);
+  assert.doesNotMatch(signup, /email_confirm: true/);
+  assert.doesNotMatch(signup, /signInWithPassword/);
   const login = readFileSync(new URL("../app/api/auth/login/route.ts", import.meta.url), "utf8");
   assert.match(login, /signInWithPassword/);
   const screen = readFileSync(new URL("../components/AccountForm.tsx", import.meta.url), "utf8");

@@ -24,6 +24,9 @@ export async function POST(req: Request) {
 
   const signed = await supabase.auth.signInWithPassword({ email, password });
   if (signed.error || !signed.data.user) {
+    if (signed.error?.code === "email_not_confirmed") {
+      return Response.json({ error: "unconfirmed" }, { status: 403 });
+    }
     return Response.json({ error: "credentials" }, { status: 401 });
   }
   await actor();

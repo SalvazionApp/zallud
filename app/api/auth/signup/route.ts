@@ -1,5 +1,5 @@
-import { authClient } from "@/lib/auth";
-import { actor } from "@/lib/companion-id";
+import { confirmLink, sendAccountMail } from "@/lib/account-mail";
+import { publicOrigin } from "@/lib/billing-rules";
 import { cleanEmail, cleanPassword } from "@/lib/plan";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { getSupabase } from "@/lib/supabase";
@@ -11,6 +11,8 @@ function taken(code: string | undefined, status: number | undefined) {
   return code === "email_exists" || code === "user_already_exists" || status === 422;
 }
 
+// Crea la cuenta sin confirmar y envía el correo de confirmación desde info@salvazion.org.
+// La sesión empieza recién cuando la persona confirma su correo.
 export async function POST(req: Request) {
   const limited = rateLimit(`auth-signup:${clientIp(req)}`, 5, 10 * 60 * 1000);
   if (!limited.ok) {
@@ -26,27 +28,31 @@ export async function POST(req: Request) {
   if (!password) return Response.json({ error: "password" }, { status: 400 });
 
   const admin = getSupabase();
-  const supabase = await authClient();
-  if (!admin || !supabase) return Response.json({ error: "unavailable" }, { status: 503 });
+  if (!admin) return Response.json({ error: "unavailable" }, { status: 503 });
 
-  const created = await admin.auth.admin.createUser({
+  const origin = publicOrigin(req.headers.get("x-forwarded-host") || req.headers.get("host"));
+  const link = await admin.auth.admin.generateLink({
+    type: "signup",
     email,
     password,
-    email_confirm: true,
+    options: { redirectTo: `${origin}/auth/confirm` },
   });
-  if (created.error) {
-    if (taken(created.error.code, created.error.status)) {
+  if (link.error) {
+    if (taken(link.error.code, link.error.status)) {
       return Response.json({ error: "exists" }, { status: 409 });
     }
     console.error(JSON.stringify({ service: "zallud", route: "auth", code: "signup" }));
     return Response.json({ error: "unavailable" }, { status: 503 });
   }
-
-  const signed = await supabase.auth.signInWithPassword({ email, password });
-  if (signed.error || !signed.data.user) {
-    console.error(JSON.stringify({ service: "zallud", route: "auth", code: "signup-session" }));
+  const hashed = link.data.properties?.hashed_token || "";
+  if (!hashed) {
+    console.error(JSON.stringify({ service: "zallud", route: "auth", code: "signup-link" }));
     return Response.json({ error: "unavailable" }, { status: 503 });
   }
-  await actor();
-  return Response.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
+  const sent = await sendAccountMail("confirm", email, confirmLink(origin, "confirm", hashed));
+  if (!sent) return Response.json({ error: "mail" }, { status: 503 });
+  return Response.json(
+    { ok: true, confirm: true },
+    { headers: { "Cache-Control": "no-store" } },
+  );
 }

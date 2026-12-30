@@ -55,3 +55,9 @@
     padding-right: 0.75rem;
   }
 }
+
+/* Pedido de Cristian (23:13): el título de Terms y Privacy, y la línea de versión que lo sigue, centrados en mobile y escritorio. Párrafos y títulos de sección siguen a la izquierda. */
+.legal h1,
+.legal h1 + p {
+  text-align: center;
+}

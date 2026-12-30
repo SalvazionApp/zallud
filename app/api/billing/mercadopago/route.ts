@@ -44,7 +44,7 @@ export async function POST(req: Request) {
         reason: `Zallud ${PAID_PLANS[plan].names.es} / ${PAID_PLANS[plan].names.en}`,
         external_reference: `${access.id}:${plan}`,
         payer_email: access.email,
-        back_url: `${origin}/?plan=listo`,
+        back_url: `${origin}/app?plan=listo`,
         notification_url: "https://www.zallud.com/api/billing/mercadopago/webhook",
         status: "pending",
         auto_recurring: {

@@ -7,6 +7,17 @@ import { LOCALE_COOKIE, LOCALE_PICK_COOKIE } from "@/lib/locale";
 // La sesión y los avisos (?aviso=, ?plan=) se resuelven en el navegador.
 export function middleware(request: NextRequest) {
   const url = request.nextUrl.clone();
+  // Enlaces anteriores de pago, registro e ingreso: conservan sus parámetros y llevan a /app.
+  if (
+    url.pathname === "/" &&
+    (["listo", "premium"].includes(url.searchParams.get("plan") || "") ||
+      url.searchParams.get("aviso") === "hola")
+  ) {
+    url.pathname = "/app";
+    const response = NextResponse.redirect(url, 307);
+    response.headers.set("Cache-Control", "no-store");
+    return response;
+  }
   const direct = publicPath(url.pathname);
   if (direct) {
     url.pathname = direct;

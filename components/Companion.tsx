@@ -135,6 +135,15 @@ export function Companion({ conversationApp = false }: { conversationApp?: boole
     const aviso = params.get("aviso");
     const plan = params.get("plan");
     const lines = words();
+    if (!conversationApp && (plan === "listo" || plan === "premium" || aviso === "hola")) {
+      window.location.replace("/app" + window.location.search + window.location.hash);
+      return;
+    }
+    if (conversationApp) {
+      if (aviso === "hola") setNotice(lines.signedIn);
+      else if (aviso === "entrar") setNotice(lines.signInFailed);
+      else if (plan === "listo" || plan === "premium") setNotice(lines.paid);
+    }
     if (aviso === "hola") say(lines.signedIn);
     else if (aviso === "entrar") say(lines.signInFailed);
     else if (plan === "listo" || plan === "premium") say(lines.paid);

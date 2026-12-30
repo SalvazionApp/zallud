@@ -146,13 +146,55 @@ export function AccountForm({
     }
   }
 
+  // Si la persona confirma el correo en otra pestaña de este navegador, esta también continúa.
+  useEffect(() => {
+    if (mode !== "check" || signedEmail) return;
+    let cancelled = false;
+    let checking = false;
+    let lastCheck = Date.now();
+
+    async function checkConfirmation(force = false) {
+      if (cancelled || checking || (document.hidden && !force)) return;
+      checking = true;
+      lastCheck = Date.now();
+      try {
+        const res = await fetch("/api/account", { cache: "no-store" });
+        const data = res.ok ? ((await res.json()) as { signedIn?: boolean; email?: string }) : null;
+        if (!cancelled && data?.signedIn && (!data.email || data.email.toLowerCase() === pendingEmail)) {
+          cancelled = true;
+          window.location.assign(after);
+        }
+      } catch {
+        /* The person can still continue from the confirmation tab. */
+      } finally {
+        checking = false;
+      }
+    }
+
+    function onStorage(event: StorageEvent) {
+      if (event.key === "zallud_confirmed" && event.newValue) void checkConfirmation(true);
+    }
+    function onFocus() {
+      if (Date.now() - lastCheck > 15000) void checkConfirmation();
+    }
+    window.addEventListener("storage", onStorage);
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onFocus);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("storage", onStorage);
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onFocus);
+    };
+  }, [mode, signedEmail, pendingEmail, after]);
+
   async function resendConfirmation() {
     setBusy(true);
     try {
       const res = await fetch("/api/auth/resend", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ email: pendingEmail }),
+        body: JSON.stringify({ email: pendingEmail, ...(next === "/cuidado" ? { next } : {}) }),
       });
       const data = (await res.json().catch(() => null)) as { error?: string } | null;
       if (res.ok) setNotice(mail.resent);
@@ -183,7 +225,7 @@ export function AccountForm({
       const res = await fetch(mode === "signup" ? "/api/auth/signup" : "/api/auth/login", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email, password, ...(mode === "signup" && next === "/cuidado" ? { next } : {}) }),
       });
       const data = (await res.json().catch(() => null)) as { error?: string; confirm?: boolean } | null;
       if (res.ok && mode === "signup" && data?.confirm) {

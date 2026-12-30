@@ -40,7 +40,7 @@ export async function POST(req: Request) {
       customer_email: access.email || undefined,
       metadata: { companion_id: access.id, product: "zallud", plan },
       subscription_data: { metadata: { companion_id: access.id, product: "zallud", plan } },
-      success_url: `${origin}/?plan=listo`,
+      success_url: `${origin}/app?plan=listo`,
       cancel_url: `${origin}/plans?plan=volver`,
     });
     if (!session.url?.startsWith("https://")) {

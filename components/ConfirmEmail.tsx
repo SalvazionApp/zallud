@@ -36,7 +36,17 @@ export function ConfirmEmail() {
       });
       const data = (await res.json().catch(() => null)) as { next?: string; error?: string } | null;
       if (res.ok && data?.next) {
-        window.location.assign(data.next);
+        if (type === "recovery") {
+          window.location.assign("/reset-password");
+          return;
+        }
+        try {
+          localStorage.setItem("zallud_confirmed", String(Date.now()));
+        } catch {
+          /* The confirmation still opens the app in this tab. */
+        }
+        const care = new URLSearchParams(window.location.search).get("next") === "/cuidado";
+        window.location.assign(care ? "/cuidado" : "/app?aviso=hola");
         return;
       }
       setNotice(data?.error === "rate" ? mail.tooMany : mail.linkExpired);

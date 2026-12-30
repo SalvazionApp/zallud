@@ -55,7 +55,7 @@ export async function POST(req: Request) {
     console.error(JSON.stringify({ service: "zallud", route: "auth", code: "resend" }));
     return Response.json({ error: "unavailable" }, { status: 503 });
   }
-  const sent = await sendAccountMail("confirm", email, confirmLink(origin, "confirm", hashed));
+  const sent = await sendAccountMail("confirm", email, confirmLink(origin, "confirm", hashed, body?.next));
   if (!sent) return Response.json({ error: "mail" }, { status: 503 });
   return neutral();
 }

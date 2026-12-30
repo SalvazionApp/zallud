@@ -186,8 +186,9 @@ export async function sendBrandedMail(mail: {
 }
 
 /** Enlace propio (no el de Supabase) para que el token no se gaste al abrir el correo en otro aparato ni por un antivirus. */
-export function confirmLink(origin: string, kind: MailKind, hashedToken: string) {
+export function confirmLink(origin: string, kind: MailKind, hashedToken: string, next?: unknown) {
   const type = kind === "confirm" ? "signup" : "recovery";
   const params = new URLSearchParams({ token_hash: hashedToken, type });
+  if (kind === "confirm" && next === "/cuidado") params.set("next", "/cuidado");
   return `${origin}/auth/confirm?${params.toString()}`;
 }

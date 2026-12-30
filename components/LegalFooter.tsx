@@ -2,7 +2,7 @@
 
 import { CONSENT_COPY } from "@/lib/consent-copy";
 import { useLocale } from "@/lib/locale-context";
-import { LEGAL_LABELS } from "@/components/HomeFooter";
+import { LEGAL_LABELS, SALVAZION_SITE } from "@/components/HomeFooter";
 
 export function LegalFooter() {
   const { locale } = useLocale();
@@ -38,7 +38,9 @@ export function LegalFooter() {
           lineHeight: 1.35,
         }}
       >
-        {LEGAL_LABELS[locale].rights}
+        <a href={SALVAZION_SITE[locale]} target="_blank" rel="noopener">
+          {LEGAL_LABELS[locale].rights}
+        </a>
       </p>
     </footer>
   );

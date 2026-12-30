@@ -4,6 +4,15 @@ import type { Locale } from "@/lib/locale";
 import { useLocale } from "@/lib/locale-context";
 import { billingCopy } from "@/lib/billing-copy";
 
+/** salvazion.org no tiene URL distinta por idioma: el idioma se elige en el navegador (localStorage salvazion_locale). */
+export const SALVAZION_SITE: Record<Locale, string> = {
+  es: "https://salvazion.org/",
+  en: "https://salvazion.org/",
+  fr: "https://salvazion.org/",
+  it: "https://salvazion.org/",
+  pt: "https://salvazion.org/",
+};
+
 export const LEGAL_LABELS: Record<Locale, { terms: string; privacy: string; rights: string }> = {
   es: { terms: "Términos", privacy: "Privacidad", rights: "© 2027 Salvazion, Inc. Todos los derechos reservados." },
   en: { terms: "Terms", privacy: "Privacy", rights: "© 2027 Salvazion, Inc. All rights reserved." },
@@ -52,7 +61,9 @@ export function HomeFooter() {
           color: "rgba(255,255,255,0.78)",
         }}
       >
-        {t.rights}
+        <a href={SALVAZION_SITE[locale]} target="_blank" rel="noopener">
+          {t.rights}
+        </a>
       </p>
     </footer>
   );

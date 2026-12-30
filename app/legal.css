@@ -45,3 +45,13 @@
 .legal p, .legal li, .legal .legal-box {
   line-height: 1.75;
 }
+
+/* Pedido de Cristian (22:55): en escritorio, /terms y /privacy con menos margen lateral para que los párrafos sean más anchos. Solo desde 1024 px; mobile no cambia. */
+@media (min-width: 1024px) {
+  .legal {
+    width: min(1040px, calc(100% - 3rem));
+    max-width: 1040px;
+    padding-left: 0.75rem;
+    padding-right: 0.75rem;
+  }
+}

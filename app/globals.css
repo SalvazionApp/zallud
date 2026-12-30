@@ -2137,3 +2137,25 @@ body {
   font-family: inherit;
   font-weight: 700;
 }
+
+/* Ronda 12: el copyright de Salvazion del pie es un enlace al sitio de Salvazion. */
+.home-rights a,
+.legal-rights a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: rgba(255, 255, 255, 0.45);
+  text-underline-offset: 3px;
+  display: inline;
+  padding: 0.45rem 0.2rem;
+}
+.home-rights a:hover,
+.legal-rights a:hover {
+  color: #fff;
+  text-decoration-color: #fff;
+}
+
+/* El copyright puede partirse como antes; los enlaces del pie siguen en una linea. */
+.home-foot .home-rights a,
+.hero-home .home-foot .home-rights a {
+  white-space: normal;
+}

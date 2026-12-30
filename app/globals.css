@@ -2339,37 +2339,64 @@ body {
   padding-top: 0.8rem;
 }
 
-/* Ronda 14: entrada elegante del logo, una vez por carga. */
-@keyframes zallud-logo-in {
-  0% { opacity: 0; transform: scale(0.92); }
-  70% { opacity: 1; transform: scale(1.035); }
-  100% { opacity: 1; transform: scale(1); }
+/* Ronda 15: luz neon celeste que recorre el aro del logo del header. */
+.logo-neon {
+  position: relative;
+  display: inline-grid;
+  flex: 0 0 auto;
+  line-height: 0;
 }
-@keyframes zallud-logo-halo {
-  0% { filter: drop-shadow(0 0 0 rgba(104, 224, 240, 0)); }
-  55% { filter: drop-shadow(0 0 22px rgba(104, 224, 240, 0.85)) drop-shadow(0 3px 10px rgba(0, 0, 0, 0.55)); }
-  100% { filter: drop-shadow(0 0 18px rgba(104, 224, 240, 0.45)) drop-shadow(0 3px 10px rgba(0, 0, 0, 0.7)); }
+.logo-neon::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  pointer-events: none;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    transparent 250deg,
+    rgba(104, 224, 240, 0.05) 285deg,
+    rgba(104, 224, 240, 0.85) 325deg,
+    #e8fdff 348deg,
+    #68e0f0 356deg,
+    transparent 360deg
+  );
+  -webkit-mask: radial-gradient(circle closest-side, transparent 0 68%, #000 71.5%, #000 78%, transparent 82%);
+  mask: radial-gradient(circle closest-side, transparent 0 68%, #000 71.5%, #000 78%, transparent 82%);
+  filter: drop-shadow(0 0 6px rgba(104, 224, 240, 0.9));
+  animation:
+    zallud-neon-intro 1.6s ease-in-out both,
+    zallud-neon-slow 7s linear 1.6s infinite;
+}
+@keyframes zallud-neon-intro {
+  0% { transform: rotate(0deg); opacity: 0; }
+  14% { opacity: 1; }
+  100% { transform: rotate(360deg); opacity: 1; }
+}
+@keyframes zallud-neon-slow {
+  0% { transform: rotate(360deg); opacity: 0.42; }
+  100% { transform: rotate(720deg); opacity: 0.42; }
 }
 @keyframes zallud-logo-fade {
   from { opacity: 0; }
   to { opacity: 1; }
 }
-@keyframes zallud-orbit-in {
-  0% { opacity: 0; transform: scale(0.94); }
-  100% { opacity: 1; transform: scale(1); }
-}
 .hero-logo {
-  animation: zallud-logo-in 800ms ease-out both, zallud-logo-halo 800ms ease-out both;
+  animation: zallud-logo-fade 280ms ease-out both;
 }
-.orbit {
-  animation: zallud-orbit-in 750ms ease-out both;
+html.tab-hidden .logo-neon::after {
+  animation-play-state: paused;
 }
 @media (prefers-reduced-motion: reduce) {
+  .logo-neon::after {
+    animation: none;
+    transform: none;
+    opacity: 0.45;
+    background: conic-gradient(from 200deg, rgba(104, 224, 240, 0.15), rgba(184, 246, 255, 0.7), rgba(104, 224, 240, 0.15));
+  }
   .hero-logo {
     animation: zallud-logo-fade 280ms ease-out both;
-  }
-  .orbit {
-    animation: none;
   }
   .plan-card,
   .plan-card:hover {

@@ -100,6 +100,13 @@ export function LocaleProvider({
   const [locale, setLocaleState] = useState<Locale>(initialLocale);
   const pickedByUser = useRef(initialPick === "user");
 
+  useEffect(() => {
+    const sync = () => document.documentElement.classList.toggle("tab-hidden", document.hidden);
+    sync();
+    document.addEventListener("visibilitychange", sync);
+    return () => document.removeEventListener("visibilitychange", sync);
+  }, []);
+
   const setLocale = useCallback((next: Locale) => {
     pickedByUser.current = true;
     persist(next, "user");

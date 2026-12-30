@@ -483,7 +483,7 @@ export function Companion() {
       <div className="hero-top">
         {/* Ronda 6: el logo circular de Zallud va en el borde superior izquierdo del header. */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img className="hero-logo" src="/logo-hero.webp" alt="Zallud" width={512} height={512} decoding="async" fetchPriority="high" />
+        <span className="logo-neon"><img className="hero-logo" src="/logo-hero.webp" alt="Zallud" width={512} height={512} decoding="async" fetchPriority="high" /></span>
         <div className="hero-top-actions">
           <LanguageSwitcher />
           <AccountLink />

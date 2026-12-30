@@ -27,7 +27,7 @@ export function SiteHeader() {
       <style>{HEADER_CSS}</style>
       <header className="hero-top">
         <a className="hero-logo-link" href="/" aria-label="Zallud">
-          <img className="hero-logo" src="/logo-hero.webp" alt="Zallud" width={512} height={512} decoding="async" />
+          <span className="logo-neon"><img className="hero-logo" src="/logo-hero.webp" alt="Zallud" width={512} height={512} decoding="async" /></span>
         </a>
         <div className="hero-top-actions">
           <LanguageSwitcher />

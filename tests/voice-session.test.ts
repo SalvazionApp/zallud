@@ -19,7 +19,7 @@ test("instructions stay slow, named, and emergency-aware", () => {
   const text = buildInstructions("Rosa", ["Su nieta se llama Luz"]);
   assert.match(text, /Rosa/);
   assert.match(text, /Luz/);
-  assert.match(text, /131/);
+  assert.match(text, /911/);
   assert.match(text, /No diagnosticas/);
   assert.match(text, /muestra gratis de 3 días/);
   assert.match(text, /Compañero, 39 dólares al mes/);
@@ -41,7 +41,7 @@ test("session uses the Zallud agent, slower speech, and Spanish", () => {
   const english = buildSession("Rosa", ["Luz"], null, VOICE_AGENT_ID, undefined, "en");
   assert.equal(english.audio.input.transcription.language_hint, "en");
   assert.match(english.instructions, /Speak English/);
-  assert.match(english.instructions, /131/);
+  assert.match(english.instructions, /911/);
   const portuguese = buildSession("Rosa", [], null, VOICE_AGENT_ID, undefined, "pt");
   assert.equal(portuguese.audio.input.transcription.language_hint, "pt-BR");
   assert.deepEqual(

@@ -37,7 +37,7 @@ export const CONSENT_COPY: Record<Locale, ConsentCopy> = {
       "Si compartes tu código familiar, esa persona podrá leer tus conversaciones.",
       "Puedes pedir que borremos tus datos en cualquier momento."
     ],
-    "emergency": "En una emergencia, llama al número de emergencias de tu país (en Chile, al 131 o al 133).",
+    "emergency": "Si tienes una emergencia, llama al 911 en Estados Unidos o al número de emergencias de tu país.",
     "checkTerms": "Acepto los Términos de Servicio y confirmo que tengo 18 años o más.",
     "checkData": "Acepto que Zallud use y guarde lo que converse, incluidos datos de salud, ánimo o religión, y que se procese en Estados Unidos u otros países donde operan sus proveedores, como explica la Política de Privacidad.",
     "checkImprove": "(Opcional) Quiero ayudar a mejorar Zallud: acepto que mis conversaciones, anonimizadas cuando sea posible, se usen para mejorar Zallud en general. Puedo retirar este permiso cuando quiera y el servicio no depende de él.",
@@ -69,7 +69,7 @@ export const CONSENT_COPY: Record<Locale, ConsentCopy> = {
       "If you share your family code, that person will be able to read your conversations.",
       "You can ask us to delete your data at any time."
     ],
-    "emergency": "In an emergency, call your local emergency number (in Chile, 131 or 133).",
+    "emergency": "If you have an emergency, call 911 in the United States or the emergency number in your country.",
     "checkTerms": "I accept the Terms of Service and confirm that I am 18 or older.",
     "checkData": "I agree that Zallud may use and store what I say, including health, mood or religious information, and process it in the United States or other countries where its providers operate, as explained in the Privacy Policy.",
     "checkImprove": "(Optional) I want to help improve Zallud: I agree that my conversations, anonymized where possible, may be used to improve Zallud in general. I can withdraw this permission at any time, and the service does not depend on it.",
@@ -101,7 +101,7 @@ export const CONSENT_COPY: Record<Locale, ConsentCopy> = {
       "Si vous partagez votre code famille, cette personne pourra lire vos conversations.",
       "Vous pouvez demander la suppression de vos données à tout moment."
     ],
-    "emergency": "En cas d'urgence, appelez le numéro d'urgence local (au Chili, le 131 ou le 133).",
+    "emergency": "Si vous avez une urgence, appelez le 911 aux États-Unis ou le numéro d’urgence de votre pays.",
     "checkTerms": "J'accepte les Conditions d'utilisation et je confirme avoir 18 ans ou plus.",
     "checkData": "J'accepte que Zallud utilise et conserve ce que je dis, y compris des informations de santé, d'humeur ou de religion, et les traite aux États-Unis ou dans d'autres pays où opèrent ses prestataires, comme l'explique la Politique de confidentialité.",
     "checkImprove": "(Facultatif) Je souhaite aider à améliorer Zallud : j'accepte que mes conversations, anonymisées lorsque c'est possible, soient utilisées pour améliorer Zallud en général. Je peux retirer cet accord à tout moment, et le service n'en dépend pas.",
@@ -133,7 +133,7 @@ export const CONSENT_COPY: Record<Locale, ConsentCopy> = {
       "Se condividi il tuo codice famiglia, quella persona potrà leggere le tue conversazioni.",
       "Puoi chiedere di cancellare i tuoi dati in qualsiasi momento."
     ],
-    "emergency": "In caso di emergenza, chiama il numero di emergenza locale (in Cile, 131 o 133).",
+    "emergency": "Se hai un’emergenza, chiama il 911 negli Stati Uniti o il numero di emergenza del tuo paese.",
     "checkTerms": "Accetto i Termini di servizio e confermo di avere almeno 18 anni.",
     "checkData": "Accetto che Zallud usi e conservi ciò che dico, comprese informazioni su salute, umore o religione, e le tratti negli Stati Uniti o in altri paesi in cui operano i suoi fornitori, come spiega l'Informativa sulla privacy.",
     "checkImprove": "(Facoltativo) Voglio aiutare a migliorare Zallud: accetto che le mie conversazioni, anonimizzate quando possibile, siano usate per migliorare Zallud in generale. Posso revocare questo permesso in qualsiasi momento e il servizio non dipende da esso.",
@@ -165,7 +165,7 @@ export const CONSENT_COPY: Record<Locale, ConsentCopy> = {
       "Se você compartilhar seu código familiar, essa pessoa poderá ler suas conversas.",
       "Você pode pedir que apaguemos seus dados a qualquer momento."
     ],
-    "emergency": "Em uma emergência, ligue para o número de emergência local (no Chile, 131 ou 133).",
+    "emergency": "Se você tiver uma emergência, ligue para 911 nos Estados Unidos ou para o número de emergência do seu país.",
     "checkTerms": "Aceito os Termos de Serviço e confirmo que tenho 18 anos ou mais.",
     "checkData": "Aceito que o Zallud use e guarde o que eu conversar, incluindo dados de saúde, humor ou religião, e que sejam tratados nos Estados Unidos ou em outros países onde operam seus provedores, como explica a Política de Privacidade.",
     "checkImprove": "(Opcional) Quero ajudar a melhorar o Zallud: aceito que minhas conversas, anonimizadas quando possível, sejam usadas para melhorar o Zallud em geral. Posso retirar essa permissão quando quiser, e o serviço não depende dela.",

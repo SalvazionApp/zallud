@@ -1,5 +1,11 @@
 import type { Access } from "./access";
-import { isPremium, monthStartMs, SANTIAGO, sessionSeconds } from "./plan";
+import { isPremium, sessionSeconds } from "./plan";
+import {
+  currentCycleSubscription,
+  providerSubscriptionStart,
+  resolveCycle,
+  type CycleSubscription,
+} from "./subscription-cycle";
 import { accessState, isPaidPlan, type AccessState, type PaidPlanId } from "./plans";
 import { getSupabase } from "./supabase";
 
@@ -273,9 +279,46 @@ async function spokenTotals(id: string, now: number): Promise<{ seconds: number;
   return { seconds, sessions: data.length };
 }
 
+async function paidCycleStart(
+  id: string,
+  plan: PaidPlanId,
+  legacyPremium: boolean,
+  row: Record<string, unknown> | null,
+  now: number,
+): Promise<number> {
+  const db = getSupabase();
+  let subscription: CycleSubscription | null = null;
+  if (db) {
+    let rows: CycleSubscription[] = [];
+    const full = await db
+      .from("subscriptions")
+      .select("id, provider, status, plan, current_period_end, paid_through, updated_at")
+      .eq("companion_id", id);
+    if (!full.error) {
+      rows = (full.data || []) as CycleSubscription[];
+    } else {
+      const legacy = await db
+        .from("subscriptions")
+        .select("id, provider, status, updated_at")
+        .eq("companion_id", id);
+      if (legacy.error) log("subscription-cycle");
+      rows = ((legacy.data || []) as Omit<CycleSubscription, "plan">[]).map((item) => ({ ...item, plan: null }));
+    }
+    subscription = currentCycleSubscription(rows, plan, legacyPremium, now);
+  }
+  const providerStart = subscription ? await providerSubscriptionStart(subscription) : null;
+  return resolveCycle({
+    providerStart,
+    subscription,
+    trialStartedAt: row?.trial_started_at,
+    createdAt: row?.created_at,
+    now,
+  });
+}
+
 /**
  * Access for the voice route and the account: trial or paid state, and for paid plans the minutes used
- * in the current calendar month (Chile time).
+ * in the current monthly cycle, counted from the subscription date.
  */
 export async function loadAccess(access: Access, now = Date.now()): Promise<LoadedAccess> {
   const db = getSupabase();
@@ -305,7 +348,8 @@ export async function loadAccess(access: Access, now = Date.now()): Promise<Load
   let usedSeconds = 0;
   let minutesLeft: number | null = null;
   if (state.kind === "paid") {
-    usedSeconds = await usedSecondsSince(access.id, monthStartMs(SANTIAGO, new Date(now)), now);
+    const cycleStart = await paidCycleStart(access.id, state.plan, Boolean(state.legacyPremium), row, now);
+    usedSeconds = await usedSecondsSince(access.id, cycleStart, now);
     minutesLeft = Math.max(0, Math.ceil((state.monthlyMinutes * 60 - usedSeconds) / 60));
   }
   const totals = await spokenTotals(access.id, now);

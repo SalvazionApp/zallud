@@ -134,6 +134,7 @@ export function PlansBoard({
               className={`plan-card${current ? " current" : ""}${featured ? " featured" : ""}`}
               aria-labelledby={`plan-${id}`}
             >
+              <div className="plan-card-top">
               <div className="plan-heading">
                 {featured ? <p className="plan-badge">{t.popular}</p> : <p className="plan-badge plan-badge-spacer" aria-hidden="true">&nbsp;</p>}
                 <h2 id={"plan-" + id}>{planName(id, locale)}</h2>
@@ -141,6 +142,7 @@ export function PlansBoard({
               <p className="plan-price">
                 US${plan.usd} <span>{t.perMonth}</span>
               </p>
+              </div>
               <ul className="plan-benefits">
                 <li>{t.minutes(plan.monthlyMinutes)}</li>
                 <li>{t.hours(plan.monthlyMinutes / 60)}</li>

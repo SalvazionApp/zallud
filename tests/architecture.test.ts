@@ -99,7 +99,7 @@ test("billing stays on the server and does not echo the provider", () => {
   assert.match(styles, /height: 100dvh/);
   assert.match(styles, /100dvh - 17\.75rem/);
   assert.match(flags, /\/flags\/\$\{meta\.flag\}\.svg/);
-  assert.doesNotMatch(screen, /Si es una emergencia, llama al 131/);
+  assert.doesNotMatch(screen, /Si tienes una emergencia, llama al 911/);
   assert.doesNotMatch(screen, /Entrar con Gmail|Pagar con tarjeta|O escríbeme/);
   assert.doesNotMatch(screen, /SERVICE_ROLE|XAI_API_KEY|STRIPE_SECRET|MERCADOPAGO_ACCESS/);
   assert.match(screen, /abrir_cuenta/);

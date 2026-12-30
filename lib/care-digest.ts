@@ -242,7 +242,7 @@ const FLAG_WORDS: Record<CareFlag, string[]> = {
   emergency: [
     "emergencia",
     "ambulancia",
-    "131",
+    "911",
     "no puedo respirar",
     "ayuda urgente",
     "emergency",

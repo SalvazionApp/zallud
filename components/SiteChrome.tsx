@@ -21,19 +21,28 @@ const CHROME_CSS = `
 .site-page .home-foot{margin-top:auto;flex-wrap:nowrap;gap:.1rem .45rem}
 `;
 
+export function HeaderBar({ priority = false }: { priority?: boolean }) {
+  return (
+    <header className="hero-top">
+      <a className="hero-logo-link" href="/" aria-label="Zallud">
+        <span className="logo-neon">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img className="hero-logo" src="/logo-hero.webp" alt="Zallud" width={512} height={512} decoding="async" fetchPriority={priority ? "high" : undefined} />
+        </span>
+      </a>
+      <div className="hero-top-actions">
+        <LanguageSwitcher />
+        <AccountLink />
+      </div>
+    </header>
+  );
+}
+
 export function SiteHeader() {
   return (
     <div className="hero-home site-head">
       <style>{HEADER_CSS}</style>
-      <header className="hero-top">
-        <a className="hero-logo-link" href="/" aria-label="Zallud">
-          <span className="logo-neon"><img className="hero-logo" src="/logo-hero.webp" alt="Zallud" width={512} height={512} decoding="async" /></span>
-        </a>
-        <div className="hero-top-actions">
-          <LanguageSwitcher />
-          <AccountLink />
-        </div>
-      </header>
+      <HeaderBar />
     </div>
   );
 }

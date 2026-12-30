@@ -1,12 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { AccountLink } from "@/components/AccountLink";
 import { ConsentGate } from "@/components/ConsentGate";
 import { HeroVideo } from "@/components/HeroVideo";
 import { HomeFooter } from "@/components/HomeFooter";
 import { PlanPromptCard } from "@/components/PlanPromptCard";
-import { LanguageSwitcher } from "@/components/LanguageSwitcher";
+import { HeaderBar } from "@/components/SiteChrome";
 import { VoiceOrb, type VoiceTaps } from "@/components/VoiceOrb";
 import { clearBrowserConsent, consentSubject, consentValid, makeConsent, readBrowserConsent, saveServerConsent, storeBrowserConsent } from "@/lib/consent";
 import { textFor } from "@/lib/copy";
@@ -480,15 +479,7 @@ export function Companion() {
       <div className="hero-backdrop" aria-hidden="true" />
       <HeroVideo />
       <div className="hero-veil" aria-hidden="true" />
-      <div className="hero-top">
-        {/* Ronda 6: el logo circular de Zallud va en el borde superior izquierdo del header. */}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <span className="logo-neon"><img className="hero-logo" src="/logo-hero.webp" alt="Zallud" width={512} height={512} decoding="async" fetchPriority="high" /></span>
-        <div className="hero-top-actions">
-          <LanguageSwitcher />
-          <AccountLink />
-        </div>
-      </div>
+      <HeaderBar priority />
       <div className="stage">
       <h1>
         <span>

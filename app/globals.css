@@ -7036,3 +7036,13 @@ html:has(> body > .site-page > .site-body > main.account) > body {
   html body .site-page.site-page.site-page.site-page > .site-body > main.account.account.account.account.account.account.account.account.account.account.account.account:not(.plans):has(> a.account-back):not(:has(> .gis-frame)):has(> .account-subtitle):not(:has(> form)).account.account.account.account.account.account.account.account.account.account.account.account.account.account.account.account.account.account.account > a.account-back { justify-content: flex-start; padding-left: 1rem; }
 }
 }
+
+@media (min-width: 960px) and (min-height: 500px) and (max-height: 631.98px), (min-width: 700px) and (max-width: 959.98px) and (hover: hover) and (pointer: fine) and (min-height: 500px) and (max-height: 631.98px) {
+  html body .site-page.site-page.site-page.site-page > .site-body > main.account.account.account.account.account.account.account.account.account.account.account.account:not(.plans):has(> a.account-back):has(> .gis-frame):has(> form):not(:has(> form input[type='password'])).account.account.account.account.account.account.account.account.account.account.account.account.account form.account-form > label:has(input[type="email"]),
+  html body .site-page.site-page.site-page.site-page > .site-body > main.account.account.account.account.account.account.account.account.account.account.account.account:not(.plans):not(:has(> a.account-back)):not(:has(> .account-home)):has(> .gis-frame):has(> form):not(:has(> form input[type='password'])).account.account.account.account.account.account.account.account.account.account.account.account.account form.account-form > label:has(input[type="email"]) {
+   display: flex;
+   flex-direction: column;
+   align-items: stretch;
+   text-align: start;
+  }
+}

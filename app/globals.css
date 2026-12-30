@@ -2902,3 +2902,223 @@ html.tab-hidden .logo-neon::after {
     grid-column: 2;
   }
 }
+
+/* Ronda 19: títulos alineados y /plans adaptado a la altura visible del móvil. */
+.site-page {
+  --page-title-inset: 1.2rem;
+  --page-title-margin: 1.2rem;
+}
+.site-page main.account.plans {
+  justify-content: flex-start;
+  align-content: start;
+  padding-top: var(--page-title-inset);
+}
+.site-page .plans h1 {
+  margin-top: var(--page-title-margin);
+  margin-bottom: 0;
+}
+.site-page main.legal {
+  padding-top: var(--page-title-inset);
+}
+.site-page main.legal h1 {
+  margin-top: var(--page-title-margin);
+}
+
+.site-page:has(main.plans) {
+  min-height: 100vh;
+  min-height: 100svh;
+  min-height: 100dvh;
+}
+.site-page:has(main.plans) > .home-foot {
+  padding-top: 0;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  gap: 0;
+}
+.site-page:has(main.plans) > .home-foot .home-rights {
+  margin: 0 !important;
+  line-height: 1.15 !important;
+}
+.site-page:has(main.plans) > .home-foot .home-rights a {
+  padding-top: 0;
+  padding-bottom: 0;
+  line-height: 1.15;
+}
+
+@media (max-width: 959px) and (max-height: 800px) {
+  .site-page main.account.plans {
+    gap: 0.3rem;
+    padding-bottom: 0.2rem;
+  }
+  .site-page .plans h1 {
+    font-size: 1.35rem;
+    line-height: 1.15;
+  }
+  .site-page .plans p.account-lead,
+  .site-page .plans > p.account-lead {
+    font-size: 0.8rem;
+    line-height: 1.28;
+  }
+  .site-page .plans .plans-grid {
+    gap: 0.4rem;
+    margin: 0;
+  }
+  .site-page .plans .plan-card {
+    padding: 0.4rem 0.65rem;
+    row-gap: 0.2rem;
+    column-gap: 0.4rem;
+    border-radius: 0.8rem;
+  }
+  .site-page .plans .plan-card h2 {
+    font-size: 1.02rem;
+    line-height: 1.15;
+  }
+  .site-page .plans .plan-card p.plan-price {
+    font-size: 1.3rem;
+    line-height: 1.1;
+  }
+  .site-page .plans .plan-card:has(.plan-pay) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "name price"
+      "benefits benefits"
+      "cta cta";
+    padding-top: 0.3rem;
+    padding-bottom: 0.3rem;
+    row-gap: 0.1rem;
+  }
+}
+
+@media (max-width: 959px) and (max-height: 700px) {
+  .site-page:has(main.plans) .site-body {
+    padding-left: .4rem;
+    padding-right: .4rem;
+  }
+  .site-page main.account.plans {
+    gap: .25rem;
+    padding-bottom: .15rem;
+  }
+  .site-page .plans h1 {
+    font-size: 1.25rem;
+    line-height: 1.15;
+  }
+  .site-page .plans > p.account-lead {
+    width: 100%;
+    font-size: .78rem;
+    line-height: 1.25;
+    text-wrap: balance;
+  }
+  .site-page .plans > p.plans-state {
+    width: 100%;
+    font-size: .75rem;
+    line-height: 1.2;
+  }
+  .site-page .plans > .plans-grid ~ p.account-lead {
+    font-size: .74rem;
+    line-height: 1.2;
+  }
+  .site-page .plans .plans-grid {
+    gap: .3rem;
+  }
+  .site-page .plans .plan-card,
+  .site-page .plans .plan-card:has(.plan-pay),
+  .site-page .plans:has(.plans-state) .plan-card:not(:has(.plan-pay)) {
+    padding: .3rem .6rem;
+    row-gap: .1rem;
+  }
+  .site-page .plans .plan-card h2 {
+    font-size: 1rem;
+    line-height: 1.15;
+  }
+  .site-page .plans .plan-card p.plan-price {
+    font-size: 1.2rem;
+    line-height: 1.08;
+  }
+  .site-page .plans .plan-card:has(.plan-pay) {
+    grid-template-columns: minmax(0,1fr) auto;
+    grid-template-areas:
+      "name price"
+      "benefits benefits"
+      "cta cta";
+  }
+  .site-page .plans .plan-benefits li.plan-compact-benefit {
+    font-size: .78rem;
+    line-height: 1.15;
+    padding-left: 1.05rem;
+  }
+
+  .site-page main.account.plans:has(> .plans-state) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-content: start;
+    align-items: center;
+    column-gap: .5rem;
+  }
+  .site-page main.account.plans:has(> .plans-state) > * {
+    grid-column: 1 / -1;
+  }
+
+
+  .site-page main.account.plans:has(> .plans-cancel > .account-switch:only-child) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto;
+    row-gap: .2rem;
+  }
+  .site-page main.account.plans:has(> .plans-cancel > .account-switch:only-child) > h1 { grid-row: 1; }
+  .site-page main.account.plans:has(> .plans-cancel > .account-switch:only-child) > h1 + p.account-lead { grid-row: 2; }
+  .site-page main.account.plans:has(> .plans-cancel > .account-switch:only-child) > .plans-grid { grid-row: 3; }
+  .site-page main.account.plans:has(> .plans-cancel > .account-switch:only-child) > p.plans-state {
+    grid-row: 4;
+    grid-column: 1;
+    text-align: left;
+  }
+  .site-page main.account.plans:has(> .plans-cancel > .account-switch:only-child) > .plans-grid ~ p.account-lead {
+    grid-row: 5;
+    grid-column: 1;
+    text-align: left;
+  }
+  .site-page main.account.plans:has(> .plans-cancel > .account-switch:only-child) > .plans-cancel {
+    grid-row: 4 / 6;
+    grid-column: 2;
+  }
+  .site-page main.account.plans:has(> .plans-cancel > .account-switch:only-child) > p.notice {
+    grid-row: 6;
+  }
+
+  .site-page .plans .plan-card:not(:has(.plan-pay)) {
+    grid-template-columns: minmax(0, 1.13fr) minmax(0, 1fr);
+  }
+  .site-page .plans .plan-card .plan-heading {
+    gap: .15rem .3rem;
+  }
+  .site-page .plans .plans-cancel .account-switch {
+    min-height: 44px;
+    padding: 0;
+    line-height: 1.2;
+  }
+  .site-page:has(main.plans) > .home-foot > div > a {
+    min-height: 44px;
+  }
+}
+
+/* El título empieza siempre a la misma distancia del header, con o sin sesión. */
+.site-page main.account.plans:has(.plans-cancel),
+.site-page main.account.plans:has(> .plans-state) {
+  align-content: start;
+  justify-content: flex-start;
+}
+
+@media (max-width: 959px) and (max-height: 600px) {
+  .site-page main.account.plans {
+    gap: .2rem;
+    padding-bottom: .1rem;
+  }
+  .site-page .plans .plan-card:has(.plan-pay) {
+    padding-top: .2rem;
+    padding-bottom: .2rem;
+    row-gap: 0;
+  }
+  .site-page .plans .plan-card:has(.plan-pay) p.plan-price {
+    line-height: 1;
+  }
+}

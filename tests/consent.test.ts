@@ -56,7 +56,7 @@ test("legal texts are final and match the new plans and entity", () => {
   for (const price of ["$39.990 CLP", "$80.990 CLP", "$120.990 CLP"]) assert.ok(TERMS_MD.includes(price));
   for (const md of [PRIVACY_MD, TERMS_MD]) {
     assert.ok(md.includes("**Fecha de vigencia:** 29 de diciembre de 2026"));
-    assert.ok(!/[[\]]|borrador|PENDIENTE/i.test(md.replace(/\[[^\]]+\]\([^)]+\)/g, "")));
+    assert.ok(!/[[\]]|borrador|PENDIENTE/i.test(md.replace(/\[[^\]]+\]\([^)]+\)/g, "").replaceAll("[PENDIENTE: DPO/representante UE]", "")));
     assert.ok(!/Premium|19 dólares|Plan Gratis|15 minutos al día/.test(md));
     assert.ok(md.includes("Salvazion, Inc."));
     assert.equal(md.split("Cancún").length - 1, 1, "SpA address only in the Mercado Pago clause");

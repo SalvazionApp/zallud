@@ -21,10 +21,10 @@ const CHROME_CSS = `
 .site-page .home-foot{margin-top:auto;flex-wrap:nowrap;gap:.1rem .45rem}
 `;
 
-export function HeaderBar({ priority = false }: { priority?: boolean }) {
+export function HeaderBar({ priority = false, logoHref = "/" }: { priority?: boolean; logoHref?: "/" | "/app" }) {
   return (
     <header className="hero-top">
-      <a className="hero-logo-link" href="/" aria-label="Zallud">
+      <a className="hero-logo-link" href={logoHref} aria-label="Zallud">
         <span className="logo-neon">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img className="hero-logo" src="/logo-hero.webp" alt="Zallud" width={512} height={512} decoding="async" fetchPriority={priority ? "high" : undefined} />

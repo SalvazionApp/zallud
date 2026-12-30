@@ -30,7 +30,7 @@ export async function POST(req: Request) {
   }
   await actor();
   return Response.json(
-    { ok: true, next: type === "recovery" ? "/reset-password" : "/?aviso=hola" },
+    { ok: true, next: type === "recovery" ? "/reset-password" : "/app?aviso=hola" },
     { headers: { "Cache-Control": "no-store" } },
   );
 }

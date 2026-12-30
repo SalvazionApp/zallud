@@ -5,7 +5,7 @@ export default function AppPage() {
   return (
     <>
       <LogoHomeLink />
-      <Companion />
+      <Companion conversationApp />
     </>
   );
 }

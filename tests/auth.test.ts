@@ -87,7 +87,7 @@ test("google GIS: hashed nonce, dark official button, allowed origins and same d
   assert.equal(opts.theme, "filled_black");
   assert.equal(opts.text, "continue_with");
   assert.equal(opts.locale, "pt-BR");
-  assert.equal(afterGoogleSignIn("/"), "/?aviso=hola");
+  assert.equal(afterGoogleSignIn("/"), "/app?aviso=hola");
   assert.equal(afterGoogleSignIn("/cuidado"), "/cuidado");
   assert.ok(sameOriginRequest("https://www.zallud.com", "www.zallud.com"));
   assert.ok(!sameOriginRequest("https://evil.example", "www.zallud.com"));

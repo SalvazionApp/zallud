@@ -51,7 +51,7 @@ function readLocalMemories(): Memory[] {
   }
 }
 
-export function Companion() {
+export function Companion({ conversationApp = false }: { conversationApp?: boolean }) {
   const { locale } = useLocale();
   const text = textFor(locale);
   const [phase, setPhase] = useState<Phase>("idle");
@@ -139,7 +139,7 @@ export function Companion() {
     else if (aviso === "entrar") say(lines.signInFailed);
     else if (plan === "listo" || plan === "premium") say(lines.paid);
     else if (plan === "volver") say(lines.payFailed);
-    if (aviso || plan) window.history.replaceState({}, "", "/");
+    if (aviso || plan) window.history.replaceState({}, "", conversationApp ? "/app" : "/");
     // Spoken once, in the language already chosen on this visit.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -479,7 +479,7 @@ export function Companion() {
       <div className="hero-backdrop" aria-hidden="true" />
       <HeroVideo />
       <div className="hero-veil" aria-hidden="true" />
-      <HeaderBar priority />
+      <HeaderBar priority logoHref={conversationApp ? "/" : "/app"} />
       <div className="stage">
       <h1>
         <span>
@@ -514,9 +514,15 @@ export function Companion() {
           />
         </div>
       ) : null}
-      <button type="button" className="invite" onClick={() => void talk()} disabled={phase === "connecting"}>
-        {phase === "listening" || phase === "speaking" ? text.end : text.talk}
-      </button>
+      {!conversationApp ? (
+        <a className="invite home-app-link" href="/app">
+          {text.talk}
+        </a>
+      ) : (
+        <button type="button" className="invite" onClick={() => void talk()} disabled={phase === "connecting"}>
+          {phase === "listening" || phase === "speaking" ? text.end : text.talk}
+        </button>
+      )}
       <p className="notice" role="status" aria-live="polite">
         {notice}
       </p>

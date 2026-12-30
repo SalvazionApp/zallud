@@ -26,7 +26,7 @@ export function AccountForm({
   const text = textFor(locale);
   const care = careText(locale);
   const mail = authEmailText(locale);
-  const after = next === "/cuidado" ? "/cuidado" : "/?aviso=hola";
+  const after = next === "/cuidado" ? "/cuidado" : "/app?aviso=hola";
   const [mode, setMode] = useState<Mode>("signup");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -94,7 +94,7 @@ export function AccountForm({
         setBusy(false);
         return;
       }
-      window.location.assign(data.next === "/cuidado" ? "/cuidado" : "/?aviso=hola");
+      window.location.assign(data.next === "/cuidado" ? "/cuidado" : "/app?aviso=hola");
     } catch {
       setNotice(text.accountDown);
       setBusy(false);
@@ -256,9 +256,6 @@ export function AccountForm({
           <a className="invite account-home" href="/cuidado">
             {care.openBoard}
           </a>
-          <a className="invite account-home" href="/">
-            {text.backHome}
-          </a>
           <button type="button" className="account-switch" onClick={() => void leave()} disabled={busy}>
             {text.signOut}
           </button>
@@ -398,9 +395,6 @@ export function AccountForm({
           >
             {mode === "signup" ? text.haveAccount : text.needNewAccount}
           </button>
-          <a className="account-back" href="/">
-            {text.backHome}
-          </a>
         </>
       )}
       <p className="notice" role="status" aria-live="polite">

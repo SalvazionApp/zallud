@@ -55,7 +55,7 @@ export function ResetPasswordForm() {
       if (res.ok) {
         setSaved(true);
         setNotice(mail.saved);
-        window.setTimeout(() => window.location.assign("/?aviso=hola"), 1200);
+        window.setTimeout(() => window.location.assign("/app?aviso=hola"), 1200);
         return;
       }
       if (data?.error === "password") setNotice(text.passwordShort);

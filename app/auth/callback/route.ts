@@ -30,6 +30,9 @@ export async function GET(req: Request) {
     return NextResponse.redirect(home);
   }
   await actor();
-  if (next === "/") home.searchParams.set("aviso", "hola");
+  if (next === "/") {
+    home.pathname = "/app";
+    home.searchParams.set("aviso", "hola");
+  }
   return NextResponse.redirect(home);
 }

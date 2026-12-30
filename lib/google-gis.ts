@@ -67,7 +67,7 @@ export function cleanNonce(raw: unknown): string {
 
 /** Mismo destino que /auth/callback tras un ingreso exitoso. */
 export function afterGoogleSignIn(next: "/cuidado" | "/"): string {
-  return next === "/" ? "/?aviso=hola" : next;
+  return next === "/" ? "/app?aviso=hola" : next;
 }
 
 /** Solo acepta el canje desde la misma página (evita que otro sitio inicie sesión ajena). */

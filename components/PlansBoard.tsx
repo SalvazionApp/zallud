@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { billingCopy } from "@/lib/billing-copy";
-import { localeMeta } from "@/lib/locale";
+import { localeMeta, type Locale } from "@/lib/locale";
 import { useLocale } from "@/lib/locale-context";
 import { PAID_PLAN_IDS, PAID_PLANS, planName, type PaidPlanId, type PaymentAvailability } from "@/lib/plans";
 
@@ -20,13 +20,15 @@ type Status = {
   payments?: PaymentAvailability;
 };
 
-function clpText(value: number | null | undefined): string {
-  if (typeof value !== "number") return "";
-  return new Intl.NumberFormat("es-CL").format(value);
-}
+const MONTH_SHORT: Record<Locale, string> = {
+  es: "mes",
+  en: "month",
+  fr: "mois",
+  it: "mese",
+  pt: "mês",
+};
 
 export function PlansBoard({
-  initialClp,
   initialPayments,
 }: {
   initialClp: Record<string, number | null>;
@@ -126,33 +128,25 @@ export function PlansBoard({
           const plan = PAID_PLANS[id];
           const current = paid && status?.plan === id;
           const featured = id === "amigo";
-          const clp = clpText(status?.clp?.[id] ?? initialClp[id]);
           return (
             <section
               key={id}
               className={`plan-card${current ? " current" : ""}${featured ? " featured" : ""}`}
               aria-labelledby={`plan-${id}`}
             >
-              {featured ? <p className="plan-badge">{t.popular}</p> : <p className="plan-badge plan-badge-spacer" aria-hidden="true">&nbsp;</p>}
-              <h2 id={`plan-${id}`}>{planName(id, locale)}</h2>
-              {clp ? (
-                <p className="plan-price">
-                  ${clp} <span>CLP</span>
-                  <span className="plan-period">{t.perMonth}</span>
-                </p>
-              ) : (
-                <p className="plan-price">
-                  US${plan.usd} <span>{t.perMonth}</span>
-                </p>
-              )}
-              {clp ? (
-                <p className="plan-usd">
-                  US${plan.usd} {t.perMonth}
-                </p>
-              ) : null}
+              <div className="plan-heading">
+                {featured ? <p className="plan-badge">{t.popular}</p> : <p className="plan-badge plan-badge-spacer" aria-hidden="true">&nbsp;</p>}
+                <h2 id={"plan-" + id}>{planName(id, locale)}</h2>
+              </div>
+              <p className="plan-price">
+                US${plan.usd} <span>{t.perMonth}</span>
+              </p>
               <ul className="plan-benefits">
                 <li>{t.minutes(plan.monthlyMinutes)}</li>
                 <li>{t.hours(plan.monthlyMinutes / 60)}</li>
+                <li className="plan-compact-benefit">
+                  {plan.monthlyMinutes} min/{MONTH_SHORT[locale]} · {plan.monthlyMinutes / 60} h
+                </li>
               </ul>
               {current ? (
                 <p className="plan-current">{t.currentPlan}</p>

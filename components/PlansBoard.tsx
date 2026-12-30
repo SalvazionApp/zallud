@@ -112,8 +112,6 @@ export function PlansBoard({
     if (status.access === "trial") stateLine = t.currentTrial(status.trialDaysLeft || 1);
     else if (status.access === "trial_ended") stateLine = t.currentTrialEnded;
     else if (paid && status.plan) stateLine = t.currentPaid(planName(status.plan, locale), status.minutesLeft ?? null);
-  } else if (status && canPay) {
-    stateLine = t.signInFirst;
   }
 
   return (
@@ -121,7 +119,6 @@ export function PlansBoard({
       <LanguageSwitcher />
       <h1>{t.title}</h1>
       <p className="account-lead">{t.lead}</p>
-      <p className="account-lead">{t.trialNote}</p>
       {stateLine ? <p className="plans-state">{stateLine}</p> : null}
 
       <div className="plans-grid">
@@ -157,7 +154,6 @@ export function PlansBoard({
                 <li>{t.minutes(plan.monthlyMinutes)}</li>
                 <li>{t.hours(plan.monthlyMinutes / 60)}</li>
               </ul>
-              <p className="plan-trial">{t.trialNote}</p>
               {current ? (
                 <p className="plan-current">{t.currentPlan}</p>
               ) : !canPay ? (
@@ -209,9 +205,6 @@ export function PlansBoard({
         </div>
       ) : null}
 
-      <a className="account-back" href="/">
-        {t.back}
-      </a>
       <p className="notice" role="status" aria-live="polite">
         {notice}
       </p>

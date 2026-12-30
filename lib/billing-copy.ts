@@ -41,7 +41,7 @@ export type BillingCopy = {
 export const BILLING_COPY: Record<Locale, BillingCopy> = {
   es: {
     title: "Planes de Zallud",
-    lead: "Elige el plan que más te acompañe. Puedes cambiarlo o cancelarlo cuando quieras.",
+    lead: "Elige el plan que más te acompañe. Al crear tu cuenta tienes una muestra gratis de 3 días, sin tarjeta, y puedes cambiar o cancelar tu plan cuando quieras.",
     trialNote: "Al crear tu cuenta tienes una muestra gratis de 3 días, sin tarjeta.",
     perMonth: "al mes",
     minutes: (n) => `${n} minutos de conversación al mes`,
@@ -77,7 +77,7 @@ export const BILLING_COPY: Record<Locale, BillingCopy> = {
   },
   en: {
     title: "Zallud plans",
-    lead: "Choose the plan that keeps you company best. You can change or cancel it whenever you want.",
+    lead: "Choose the plan that keeps you company best. When you create your account, you get a 3-day free trial with no card, and you can change or cancel your plan whenever you want.",
     trialNote: "When you create your account you get a 3-day free trial, with no card.",
     perMonth: "per month",
     minutes: (n) => `${n} minutes of conversation per month`,
@@ -113,7 +113,7 @@ export const BILLING_COPY: Record<Locale, BillingCopy> = {
   },
   fr: {
     title: "Les plans Zallud",
-    lead: "Choisissez le plan qui vous accompagne le mieux. Vous pouvez le changer ou l'annuler quand vous voulez.",
+    lead: "Choisissez le plan qui vous accompagne le mieux. En créant votre compte, vous bénéficiez d’un essai gratuit de 3 jours, sans carte, et vous pouvez changer de plan ou l’annuler quand vous le souhaitez.",
     trialNote: "En créant votre compte, vous avez un essai gratuit de 3 jours, sans carte.",
     perMonth: "par mois",
     minutes: (n) => `${n} minutes de conversation par mois`,
@@ -149,7 +149,7 @@ export const BILLING_COPY: Record<Locale, BillingCopy> = {
   },
   it: {
     title: "I piani di Zallud",
-    lead: "Scegli il piano che ti fa più compagnia. Puoi cambiarlo o annullarlo quando vuoi.",
+    lead: "Scegli il piano che ti fa più compagnia. Quando crei il tuo account hai una prova gratuita di 3 giorni, senza carta, e puoi cambiare o annullare il tuo piano quando vuoi.",
     trialNote: "Quando crei il tuo account hai una prova gratuita di 3 giorni, senza carta.",
     perMonth: "al mese",
     minutes: (n) => `${n} minuti di conversazione al mese`,
@@ -185,7 +185,7 @@ export const BILLING_COPY: Record<Locale, BillingCopy> = {
   },
   pt: {
     title: "Planos do Zallud",
-    lead: "Escolha o plano que mais lhe faz companhia. Você pode mudar ou cancelar quando quiser.",
+    lead: "Escolha o plano que mais lhe faz companhia. Ao criar sua conta, você tem um teste grátis de 3 dias, sem cartão, e pode mudar ou cancelar seu plano quando quiser.",
     trialNote: "Ao criar sua conta, você tem um teste grátis de 3 dias, sem cartão.",
     perMonth: "por mês",
     minutes: (n) => `${n} minutos de conversa por mês`,

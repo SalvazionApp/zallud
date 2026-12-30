@@ -35,7 +35,8 @@ export function gisButtonOptions(locale: Locale, available: number) {
     size: "large",
     shape: "pill",
     text: "continue_with",
-    logo_alignment: "center",
+    // Logo fijo a la izquierda, igual que en Facebook, Microsoft y X (los cuatro logos en la misma columna).
+    logo_alignment: "left",
     width: gisWidth(available),
     locale: GIS_LOCALE[locale] ?? GIS_LOCALE.es,
   };

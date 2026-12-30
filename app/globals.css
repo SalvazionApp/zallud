@@ -2079,3 +2079,28 @@ body {
   /* Letra de 16 px en Facebook, Microsoft y X para adultos mayores. El botón de Google (iframe de GIS) no se puede cambiar y queda en 14 px. */
   font-size: 16px;
 }
+
+/* Logos de Google (respaldo), Facebook, Microsoft y X fijos a la izquierda, en la misma columna que el logo
+   del botón oficial de Google con logo_alignment "left": círculo de 36 px a 2 px del borde izquierdo.
+   El texto queda centrado en el botón con el mismo desplazamiento que usa Google (+19 px). */
+.gis-frame .gsi-official,
+.social-signin .gsi-official {
+  padding-left: 38px;
+  padding-right: 0;
+}
+
+.gis-frame .gsi-official-logo,
+.social-signin .gsi-official-logo {
+  position: absolute;
+  left: 2px;
+  top: 2px;
+  width: 36px;
+  height: 36px;
+  margin-right: 0;
+}
+
+.gis-frame .gsi-official-logo svg,
+.social-signin .gsi-official-logo svg {
+  width: 36px;
+  height: 36px;
+}

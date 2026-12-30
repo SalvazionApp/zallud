@@ -35,6 +35,7 @@ export type BillingCopy = {
   needsAccount: string;
   seePlans: string;
   plansLink: string;
+  popular: string;
 };
 
 export const BILLING_COPY: Record<Locale, BillingCopy> = {
@@ -72,6 +73,7 @@ export const BILLING_COPY: Record<Locale, BillingCopy> = {
     needsAccount: "Para conversar con Zallud, primero crea tu cuenta. Tienes una muestra gratis de 3 días, sin tarjeta.",
     seePlans: "Ver los planes",
     plansLink: "Planes",
+    popular: "Más elegido",
   },
   en: {
     title: "Zallud plans",
@@ -107,6 +109,7 @@ export const BILLING_COPY: Record<Locale, BillingCopy> = {
     needsAccount: "To talk with Zallud, create your account first. You get a 3-day free trial, with no card.",
     seePlans: "See the plans",
     plansLink: "Plans",
+    popular: "Most chosen",
   },
   fr: {
     title: "Les plans Zallud",
@@ -142,6 +145,7 @@ export const BILLING_COPY: Record<Locale, BillingCopy> = {
     needsAccount: "Pour parler avec Zallud, créez d'abord votre compte. Vous avez un essai gratuit de 3 jours, sans carte.",
     seePlans: "Voir les plans",
     plansLink: "Plans",
+    popular: "Le plus choisi",
   },
   it: {
     title: "I piani di Zallud",
@@ -177,6 +181,7 @@ export const BILLING_COPY: Record<Locale, BillingCopy> = {
     needsAccount: "Per parlare con Zallud, prima crea il tuo account. Hai una prova gratuita di 3 giorni, senza carta.",
     seePlans: "Vedi i piani",
     plansLink: "Piani",
+    popular: "Il più scelto",
   },
   pt: {
     title: "Planos do Zallud",
@@ -212,6 +217,7 @@ export const BILLING_COPY: Record<Locale, BillingCopy> = {
     needsAccount: "Para conversar com o Zallud, primeiro crie sua conta. Você tem um teste grátis de 3 dias, sem cartão.",
     seePlans: "Ver os planos",
     plansLink: "Planos",
+    popular: "Mais escolhido",
   },
 };
 

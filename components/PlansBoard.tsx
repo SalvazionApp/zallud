@@ -128,33 +128,53 @@ export function PlansBoard({
         {PAID_PLAN_IDS.map((id) => {
           const plan = PAID_PLANS[id];
           const current = paid && status?.plan === id;
+          const featured = id === "amigo";
           const clp = clpText(status?.clp?.[id] ?? initialClp[id]);
           return (
-            <section key={id} className={`plan-card${current ? " current" : ""}`} aria-labelledby={`plan-${id}`}>
+            <section
+              key={id}
+              className={`plan-card${current ? " current" : ""}${featured ? " featured" : ""}`}
+              aria-labelledby={`plan-${id}`}
+            >
+              {featured ? <p className="plan-badge">{t.popular}</p> : <p className="plan-badge plan-badge-spacer" aria-hidden="true">&nbsp;</p>}
               <h2 id={`plan-${id}`}>{planName(id, locale)}</h2>
-              <p className="plan-price">
-                US${plan.usd} <span>{t.perMonth}</span>
-              </p>
-              <p>{t.minutes(plan.monthlyMinutes)}</p>
-              <p className="plan-hours">({t.hours(plan.monthlyMinutes / 60)})</p>
-              {clp ? <p className="plan-clp">{t.clpNote(clp)}</p> : null}
+              {clp ? (
+                <p className="plan-price">
+                  ${clp} <span>CLP</span>
+                  <span className="plan-period">{t.perMonth}</span>
+                </p>
+              ) : (
+                <p className="plan-price">
+                  US${plan.usd} <span>{t.perMonth}</span>
+                </p>
+              )}
+              {clp ? (
+                <p className="plan-usd">
+                  US${plan.usd} {t.perMonth}
+                </p>
+              ) : null}
+              <ul className="plan-benefits">
+                <li>{t.minutes(plan.monthlyMinutes)}</li>
+                <li>{t.hours(plan.monthlyMinutes / 60)}</li>
+              </ul>
+              <p className="plan-trial">{t.trialNote}</p>
               {current ? (
                 <p className="plan-current">{t.currentPlan}</p>
               ) : !canPay ? (
                 <p className="plan-current">{t.paySoon}</p>
               ) : signedIn ? (
-                <>
+                <div className="plan-pay">
                   {payments.stripe ? (
                     <button type="button" className="invite" disabled={busy} onClick={() => void pay(id, "stripe")}>
                       {t.card}
                     </button>
                   ) : null}
                   {payments.mercadopago ? (
-                    <button type="button" className="invite" disabled={busy} onClick={() => void pay(id, "mercadopago")}>
+                    <button type="button" className="invite plan-pay-alt" disabled={busy} onClick={() => void pay(id, "mercadopago")}>
                       {t.mercadoPago}
                     </button>
                   ) : null}
-                </>
+                </div>
               ) : (
                 <a className="invite" href="/account">
                   {t.card}

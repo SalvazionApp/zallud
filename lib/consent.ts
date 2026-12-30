@@ -1,5 +1,5 @@
 /** Consent given before the first voice conversation. Shared by browser and server. */
-export const CONSENT_VERSION = "2026-12-29.2";
+export const CONSENT_VERSION = "2026-12-30";
 export const CONSENT_COOKIE = "zallud_consent";
 export const CONSENT_MAX_AGE = 60 * 60 * 24 * 365;
 

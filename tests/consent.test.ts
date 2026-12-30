@@ -19,6 +19,10 @@ test("consent round-trips, keeps the optional improve flag and is bound to versi
   assert.ok(consentValid(improved, subject), "optional flag never blocks the service");
   assert.ok(!consentValid(record, "anon"));
   assert.ok(!consentValid({ ...record, version: "2026-12-29" }, subject), "old consent version is asked again");
+  for (const who of [subject, "anon"]) {
+    const old = { ...makeConsent(who, "es", true), version: "2026-12-29.2" };
+    assert.ok(!consentValid(decodeConsent(encodeConsent(old)), who), "previous legal version requires new consent");
+  }
   assert.ok(!consentValid(record, subject, Date.now() + (CONSENT_MAX_AGE + 60) * 1000));
   assert.equal(decodeConsent("garbage"), null);
   assert.equal(decodeConsent([CONSENT_VERSION, String(Date.now()), "es", subject].join("~")), null);
@@ -55,7 +59,8 @@ test("legal texts are final and match the new plans and entity", () => {
   assert.equal(LEGAL_DRAFT, false);
   for (const price of ["$39.990 CLP", "$80.990 CLP", "$120.990 CLP"]) assert.ok(TERMS_MD.includes(price));
   for (const md of [PRIVACY_MD, TERMS_MD]) {
-    assert.ok(md.includes("**Fecha de vigencia:** 29 de diciembre de 2026"));
+    assert.ok(md.includes("**Fecha de vigencia:** 30 de diciembre de 2026"));
+    assert.ok(md.includes("**Versión:** " + CONSENT_VERSION + "."));
     assert.ok(!/[[\]]|borrador|PENDIENTE/i.test(md.replace(/\[[^\]]+\]\([^)]+\)/g, "")));
     assert.ok(!/Premium|19 dólares|Plan Gratis|15 minutos al día/.test(md));
     assert.ok(md.includes("Salvazion, Inc."));

@@ -7,7 +7,8 @@ import {
 } from "@/lib/billing-rules";
 import { extendPremium } from "@/lib/plan";
 import { isPaidPlan, type PaidPlanId } from "@/lib/plans";
-import { currentPlanOf, saveSubscription, setPlan } from "@/lib/store";
+import { cancelledPaidThrough, currentPlanOf, markCancelAtPeriodEnd, premiumUntilOf, saveSubscription, setPlan, subscriptionBeforeCancel } from "@/lib/store";
+import { notifyCancellation } from "@/lib/cancellation-mail";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -70,6 +71,10 @@ export async function POST(req: Request) {
   const status = String(preapproval?.status || "");
   const periodEnd = nextCharge(preapproval?.next_payment_date) || premiumUntilFromUnix(null);
 
+  const subscriptionId = typeof preapproval?.id === "string" ? preapproval.id : id;
+  const cancelled = mercadoPagoEndsPlan(status);
+  const before = cancelled ? await subscriptionBeforeCancel(companionId, subscriptionId).catch(() => null) : null;
+
   await saveSubscription({
     id: typeof preapproval?.id === "string" ? preapproval.id : id,
     companionId,
@@ -77,14 +82,26 @@ export async function POST(req: Request) {
     status: status || "unknown",
     plan,
     currentPeriodEnd: periodEnd,
-    cancelAtPeriodEnd: false,
+    cancelAtPeriodEnd: cancelled && Boolean(before?.paidThrough),
   });
 
   if (mercadoPagoGrantsPremium(status) && plan) {
     await setPlan(companionId, plan, extendPremium());
   } else if (mercadoPagoEndsPlan(status)) {
-    // A user cancellation keeps the plan until the end of the paid month (cancel_at in subscriptions).
-    const keepUntil = await paidThroughAfterCancel(companionId, id);
+    // Cancellation, from Zallud or Mercado Pago, keeps the paid month.
+    let keepUntil = await paidThroughAfterCancel(companionId, id);
+    if (!keepUntil && before?.paidThrough) keepUntil = before.paidThrough;
+    if (
+      !keepUntil &&
+      before &&
+      ["authorized", "paused", "past_due"].includes(before.status) &&
+      before.premiumUntil &&
+      Date.parse(before.premiumUntil) > Date.now() &&
+      (!plan || before.premiumPlan === plan)
+    ) {
+      keepUntil = before.premiumUntil;
+      await markCancelAtPeriodEnd(subscriptionId, keepUntil);
+    }
     const current = await currentPlanOf(companionId);
     if (keepUntil) {
       if (plan) await setPlan(companionId, plan, keepUntil);
@@ -92,6 +109,32 @@ export async function POST(req: Request) {
       await setPlan(companionId, null, null);
     }
   }
+  if (cancelled) {
+    try {
+      const stored = await cancelledPaidThrough(companionId, subscriptionId);
+      const until = stored || before?.paidThrough || null;
+      // A checkout that was never authorized has no paid subscription to confirm.
+      const neverPaid =
+        !until &&
+        (before?.status === "pending" || before?.status === "") &&
+        !(before?.premiumUntil && Date.parse(before.premiumUntil) > Date.now());
+      if (!neverPaid) {
+        const active = await premiumUntilOf(companionId);
+        const effective = until || active;
+        await notifyCancellation({
+          provider: "mercadopago",
+          subscriptionId,
+          companionId,
+          plan,
+          until: effective,
+          ended: !effective || Date.parse(effective) <= Date.now(),
+        });
+      }
+    } catch {
+      console.error(JSON.stringify({ service: "zallud", route: "mercadopago-webhook", code: "cancellation-mail" }));
+    }
+  }
+
   return Response.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
 }
 

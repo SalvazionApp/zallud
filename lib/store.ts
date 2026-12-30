@@ -548,3 +548,19 @@ export async function premiumUntilOf(companionId: string): Promise<string | null
   const { data } = await db.from("companions").select("premium_until").eq("id", companionId).maybeSingle();
   return data?.premium_until ? String(data.premium_until) : null;
 }
+
+/** Previous state of a Mercado Pago subscription, read before a cancellation webhook replaces it. */
+export async function subscriptionBeforeCancel(companionId: string, subscriptionId: string) {
+  const db = getSupabase();
+  if (!db || !UUID.test(companionId)) return null;
+  const [sub, person] = await Promise.all([
+    db.from("subscriptions").select("status, plan, paid_through, cancel_at_period_end").eq("id", subscriptionId).eq("companion_id", companionId).maybeSingle(),
+    db.from("companions").select("plan, premium_until").eq("id", companionId).maybeSingle(),
+  ]);
+  return {
+    status: String(sub.data?.status || ""),
+    paidThrough: sub.data?.paid_through ? String(sub.data.paid_through) : null,
+    premiumUntil: person.data?.premium_until ? String(person.data.premium_until) : null,
+    premiumPlan: person.data?.plan ? String(person.data.plan) : null,
+  };
+}

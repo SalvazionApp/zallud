@@ -1,5 +1,6 @@
 import Stripe from "stripe";
 import { actor } from "@/lib/companion-id";
+import { notifyCancellation, type CancellationNotice } from "@/lib/cancellation-mail";
 import { extendPremium } from "@/lib/plan";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { liveSubscriptions, markCancelAtPeriodEnd, premiumUntilOf, saveSubscription } from "@/lib/store";
@@ -25,6 +26,7 @@ export async function POST(req: Request) {
 
   let cancelled = 0;
   let keepsUntil: string | null = null;
+  const notices: CancellationNotice[] = [];
   for (const sub of subs) {
     try {
       if (sub.provider === "stripe") {
@@ -47,6 +49,10 @@ export async function POST(req: Request) {
         });
         keepsUntil = end;
         cancelled += 1;
+        notices.push({
+          provider: "stripe", subscriptionId: sub.id, companionId: access.id,
+          plan: sub.plan, until: end, email: access.email,
+        });
       } else {
         const token = process.env.MERCADOPAGO_ACCESS_TOKEN?.trim() || "";
         if (!token) continue;
@@ -61,11 +67,16 @@ export async function POST(req: Request) {
         await markCancelAtPeriodEnd(sub.id, keep);
         keepsUntil = keep;
         cancelled += 1;
+        notices.push({
+          provider: "mercadopago", subscriptionId: sub.id, companionId: access.id,
+          plan: sub.plan, until: keep, email: access.email,
+        });
       }
     } catch {
       console.error(JSON.stringify({ service: "zallud", route: "billing-cancel", code: "provider" }));
     }
   }
   if (!cancelled) return Response.json({ error: "unavailable" }, { status: 503 });
+  await Promise.allSettled(notices.map((notice) => notifyCancellation(notice)));
   return Response.json({ ok: true, until: keepsUntil }, { headers: { "Cache-Control": "no-store" } });
 }

@@ -85,16 +85,23 @@ function escapeHtml(value: string) {
   return value.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] as string);
 }
 
+export type MailLocale = (typeof ORDER)[number];
+export type MailBlock = { title: string; body: string; button: string; ignore: string; extra?: string[] };
+
 export function mailHtml(kind: MailKind, link: string) {
+  return brandedMailHtml(MAIL_SUBJECT[kind], link, TEXT[kind]);
+}
+
+export function brandedMailHtml(subject: string, link: string, content: Record<MailLocale, MailBlock>) {
   const href = escapeHtml(link);
   const blocks = ORDER.map((locale, index) => {
-    const t = TEXT[kind][locale];
+    const t = content[locale];
     const first = index === 0;
     return `
       <tr><td style="padding:${first ? "8px" : "22px"} 28px 0;border-top:${first ? "0" : "1px solid #1d3a42"}">
         <p style="margin:0 0 6px;font-size:12px;letter-spacing:2px;color:#68e0f0;text-transform:uppercase">${locale}</p>
         <h2 style="margin:0 0 8px;font-size:${first ? "24px" : "19px"};line-height:1.3;color:#f4fbff;font-weight:600">${t.title}</h2>
-        <p style="margin:0 0 16px;font-size:16px;line-height:1.6;color:#d8f4f9">${t.body}</p>
+        <p style="margin:0 0 16px;font-size:16px;line-height:1.6;color:#d8f4f9">${t.body}</p>${(t.extra || []).map((p) => `<p style="margin:0 0 16px;font-size:16px;line-height:1.6;color:#d8f4f9">${escapeHtml(p)}</p>`).join("")}
         <table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="border-radius:999px;background:#68e0f0;box-shadow:0 0 14px rgba(104,224,240,.65)">
           <a href="${href}" style="display:inline-block;padding:13px 26px;font-size:16px;font-weight:700;color:#001418;text-decoration:none;border-radius:999px">${t.button}</a>
         </td></tr></table>
@@ -102,7 +109,7 @@ export function mailHtml(kind: MailKind, link: string) {
       </td></tr>`;
   }).join("");
   return `<!doctype html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${escapeHtml(MAIL_SUBJECT[kind])}</title></head>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${escapeHtml(subject)}</title></head>
 <body style="margin:0;padding:0;background:#000000;font-family:Poppins,'Segoe UI',Helvetica,Arial,sans-serif">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#000000"><tr><td align="center" style="padding:28px 12px">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#041014;border:1px solid #2aa9bd;border-radius:22px;box-shadow:0 0 28px rgba(104,224,240,.35)">
@@ -127,32 +134,54 @@ export function mailText(kind: MailKind, link: string) {
   }).join("\n\n----------\n\n");
 }
 
+
 export async function sendAccountMail(kind: MailKind, to: string, link: string): Promise<boolean> {
+  return (await sendBrandedMail({
+    to,
+    subject: MAIL_SUBJECT[kind],
+    html: mailHtml(kind, link),
+    text: mailText(kind, link),
+  })).ok;
+}
+
+export async function sendBrandedMail(mail: {
+  to: string;
+  subject: string;
+  html: string;
+  text: string;
+  idempotencyKey?: string;
+  timeoutMs?: number;
+}): Promise<{ ok: boolean; id?: string }> {
   const key = process.env.RESEND_API_KEY?.trim() || "";
   if (!key) {
     console.error(JSON.stringify({ service: "zallud", route: "auth-mail", code: "resend_unconfigured" }));
-    return false;
+    return { ok: false };
   }
   try {
+    const headers: Record<string, string> = { authorization: `Bearer ${key}`, "content-type": "application/json" };
+    if (mail.idempotencyKey) headers["Idempotency-Key"] = mail.idempotencyKey;
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
-      headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
+      headers,
       body: JSON.stringify({
         from: MAIL_FROM,
-        to: [to],
-        subject: MAIL_SUBJECT[kind],
-        html: mailHtml(kind, link),
-        text: mailText(kind, link),
+        to: [mail.to],
+        subject: mail.subject,
+        html: mail.html,
+        text: mail.text,
       }),
+      ...(mail.timeoutMs ? { signal: AbortSignal.timeout(mail.timeoutMs) } : {}),
     });
     if (!res.ok) {
       console.error(JSON.stringify({ service: "zallud", route: "auth-mail", code: "resend_failed", status: res.status }));
-      return false;
+      return { ok: false };
     }
-    return true;
+    if (!mail.idempotencyKey) return { ok: true };
+    const data = (await res.json().catch(() => null)) as { id?: unknown } | null;
+    return { ok: true, ...(typeof data?.id === "string" ? { id: data.id } : {}) };
   } catch {
     console.error(JSON.stringify({ service: "zallud", route: "auth-mail", code: "resend_error" }));
-    return false;
+    return { ok: false };
   }
 }
 

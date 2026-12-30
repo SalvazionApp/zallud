@@ -3,6 +3,7 @@ import { premiumUntilFromUnix, stripeGrantsPremium } from "@/lib/billing-rules";
 import { extendPremium } from "@/lib/plan";
 import { isPaidPlan, planForStripePrice, type PaidPlanId } from "@/lib/plans";
 import { currentPlanOf, saveSubscription, setPlan } from "@/lib/store";
+import { notifyCancellation } from "@/lib/cancellation-mail";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -91,7 +92,37 @@ export async function POST(req: Request) {
       event.type === "customer.subscription.updated" ||
       event.type === "customer.subscription.deleted"
     ) {
-      await applySubscription(stripe, event.data.object);
+      const subscription = event.data.object;
+      await applySubscription(stripe, subscription);
+      const companionId = companionIdFrom(subscription);
+      const deleted = event.type === "customer.subscription.deleted";
+      const scheduled = Boolean(subscription.cancel_at_period_end || subscription.cancel_at);
+      if (
+        companionId &&
+        event.type !== "customer.subscription.created" &&
+        (deleted || (scheduled && subscription.status !== "canceled" && subscription.status !== "incomplete_expired"))
+      ) {
+        try {
+          const item = subscription.items?.data?.[0] as { current_period_end?: unknown } | undefined;
+          const periodEnd =
+            premiumUntilFromUnix(subscription.cancel_at) ||
+            premiumUntilFromUnix(item?.current_period_end) ||
+            premiumUntilFromUnix((subscription as unknown as { current_period_end?: unknown }).current_period_end);
+          const plan = await planOfSubscription(stripe, subscription);
+          await notifyCancellation({
+            provider: "stripe",
+            subscriptionId: subscription.id,
+            companionId,
+            plan,
+            until: deleted
+              ? premiumUntilFromUnix(subscription.ended_at) || new Date().toISOString()
+              : periodEnd,
+            ended: deleted,
+          });
+        } catch {
+          console.error(JSON.stringify({ service: "zallud", route: "stripe-webhook", code: "cancellation-mail" }));
+        }
+      }
     }
   } catch {
     console.error(JSON.stringify({ service: "zallud", route: "stripe-webhook", code: "apply" }));

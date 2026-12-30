@@ -8,10 +8,11 @@ import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { billingCopy } from "@/lib/billing-copy";
 import { careText } from "@/lib/care-copy";
 import { textFor } from "@/lib/copy";
+import { guestText } from "@/lib/guest-copy";
 import { useLocale } from "@/lib/locale-context";
 import { authEmailText } from "@/lib/auth-email-copy";
 
-type Mode = "signup" | "login" | "forgot" | "check";
+type Mode = "code" | "code_verify" | "signup" | "login" | "forgot" | "check";
 
 export function AccountForm({
   next = "/",
@@ -26,9 +27,11 @@ export function AccountForm({
   const text = textFor(locale);
   const care = careText(locale);
   const mail = authEmailText(locale);
+  const guest = guestText(locale);
   const after = next === "/cuidado" ? "/cuidado" : "/app?aviso=hola";
-  const [mode, setMode] = useState<Mode>("signup");
+  const [mode, setMode] = useState<Mode>("code");
   const [email, setEmail] = useState("");
+  const [code, setCode] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [notice, setNotice] = useState("");
@@ -116,6 +119,56 @@ export function AccountForm({
         return;
       }
       window.location.assign(data.url);
+    } catch {
+      setNotice(text.accountDown);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function sendCodeRequest() {
+    setNotice("");
+    setBusy(true);
+    try {
+      const res = await fetch("/api/auth/code/send", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ email }),
+      });
+      const data = (await res.json().catch(() => null)) as { error?: string } | null;
+      if (res.ok) {
+        setCode("");
+        setMode("code_verify");
+        setNotice(guest.codeSent);
+      } else if (data?.error === "email") setNotice(text.emailBad);
+      else if (data?.error === "rate") setNotice(mail.tooMany);
+      else if (data?.error === "mail") setNotice(mail.mailFailed);
+      else setNotice(text.accountDown);
+    } catch {
+      setNotice(text.accountDown);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function verifyCodeSubmit(event: FormEvent) {
+    event.preventDefault();
+    setNotice("");
+    setBusy(true);
+    try {
+      const res = await fetch("/api/auth/code/verify", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ email, code, next }),
+      });
+      const data = (await res.json().catch(() => null)) as { error?: string; next?: string } | null;
+      if (res.ok) {
+        window.location.assign(data?.next || after);
+        return;
+      }
+      if (data?.error === "rate") setNotice(mail.tooMany);
+      else if (data?.error === "invalid_code") setNotice(guest.invalidCode);
+      else setNotice(text.accountDown);
     } catch {
       setNotice(text.accountDown);
     } finally {
@@ -251,6 +304,8 @@ export function AccountForm({
 
   async function submit(event: FormEvent) {
     event.preventDefault();
+    if (mode === "code") return sendCodeRequest();
+    if (mode === "code_verify") return verifyCodeSubmit(event);
     if (mode === "forgot") return submitForgot(event);
     setNotice("");
     if (mode === "signup" && password.length < 8) {
@@ -339,6 +394,9 @@ export function AccountForm({
           <a className="invite account-home" href="/cuidado">
             {care.openBoard}
           </a>
+          <a className="invite account-home" href="/app">
+            {text.backHome}
+          </a>
           <button type="button" className="account-switch" onClick={() => void leave()} disabled={busy}>
             {text.signOut}
           </button>
@@ -347,7 +405,7 @@ export function AccountForm({
         <>
           <h2 className="account-subtitle">{mail.checkTitle}</h2>
           <p className="account-lead">{mail.checkLead}</p>
-          <p className="account-email">{pendingEmail}</p>
+          {pendingEmail ? <p className="account-email">{pendingEmail}</p> : null}
           <button type="button" className="invite" onClick={() => void resendConfirmation()} disabled={busy}>
             {mail.resend}
           </button>
@@ -362,11 +420,50 @@ export function AccountForm({
             {mail.backToSignIn}
           </button>
         </>
+      ) : mode === "code_verify" ? (
+        <>
+          <p className="account-email">{email}</p>
+          <form className="account-form" onSubmit={(event) => void submit(event)}>
+            <label>
+              {guest.codeLabel}
+              <input
+                type="text"
+                name="code"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                pattern="[0-9 ]*"
+                maxLength={7}
+                placeholder={guest.codePlaceholder}
+                className="account-code-input"
+                value={code}
+                onChange={(event) => setCode(event.target.value)}
+                required
+              />
+            </label>
+            <button type="submit" className="invite" disabled={busy}>
+              {guest.verifyCode}
+            </button>
+          </form>
+          <button type="button" className="account-switch" onClick={() => void sendCodeRequest()} disabled={busy}>
+            {guest.resendCode}
+          </button>
+          <button
+            type="button"
+            className="account-switch"
+            onClick={() => {
+              setMode("code");
+              setCode("");
+              setNotice("");
+            }}
+          >
+            {guest.changeEmail}
+          </button>
+        </>
       ) : mode === "forgot" ? (
         <>
           <h2 className="account-subtitle">{mail.forgotTitle}</h2>
           <p className="account-lead">{mail.forgotLead}</p>
-          <form className="account-form" onSubmit={(event) => void submitForgot(event)}>
+          <form className="account-form" onSubmit={(event) => void submit(event)}>
             <label>
               {text.emailLabel}
               <input
@@ -394,13 +491,55 @@ export function AccountForm({
             {mail.backToSignIn}
           </button>
         </>
+      ) : mode === "code" ? (
+        <>
+          <p className="account-lead">{lead || guest.codeLead}</p>
+          <GoogleSignInButton
+            locale={locale}
+            onCredential={(token, nonce) => enterGoogleIdToken(token, nonce)}
+            onClick={() => void enterGmail()}
+            disabled={busy}
+          />
+          <SocialSignInButtons
+            locale={locale}
+            onProvider={(provider) => void enterSocial(provider)}
+            disabled={busy}
+          />
+          <form className="account-form" onSubmit={(event) => void submit(event)}>
+            <label>
+              {text.emailLabel}
+              <input
+                type="email"
+                name="email"
+                autoComplete="email"
+                inputMode="email"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                required
+              />
+            </label>
+            <button type="submit" className="invite" disabled={busy}>
+              {guest.sendCode}
+            </button>
+          </form>
+          <button
+            type="button"
+            className="account-switch"
+            onClick={() => {
+              setMode("login");
+              setNotice("");
+            }}
+          >
+            {guest.usePassword}
+          </button>
+        </>
       ) : (
         <>
           <p className="account-lead">{lead || text.accountLead}</p>
           <GoogleSignInButton
             locale={locale}
+            onCredential={(token, nonce) => enterGoogleIdToken(token, nonce)}
             onClick={() => void enterGmail()}
-            onCredential={enterGoogleIdToken}
             disabled={busy}
           />
           <SocialSignInButtons
@@ -478,12 +617,27 @@ export function AccountForm({
           >
             {mode === "signup" ? text.haveAccount : text.needNewAccount}
           </button>
+          <button
+            type="button"
+            className="account-switch"
+            onClick={() => {
+              setMode("code");
+              setNotice("");
+            }}
+          >
+            {guest.useCode}
+          </button>
         </>
       )}
       <p className="notice" role="status" aria-live="polite">
         {notice}
       </p>
-      {embedded ? null : <LegalFooter />}
+      {!embedded && !signedEmail ? (
+        <a className="account-back" href="/app">
+          {text.backHome}
+        </a>
+      ) : null}
+      {!embedded ? <LegalFooter /> : null}
     </Frame>
   );
 }

@@ -6,11 +6,14 @@ function log() {
   console.error(JSON.stringify({ service: "zallud", route: "consent", code: "store" }));
 }
 
-/** Consent counts only with the cookie on this device and a current, unrevoked record in public.consents. */
-export async function hasConsent(access: { id: string; signedIn: boolean; email: string }): Promise<boolean> {
-  if (!access.signedIn) return false;
-  const jar = await cookies();
-  if (!consentValid(decodeConsent(jar.get(CONSENT_COOKIE)?.value), consentSubject(true, access.email))) return false;
+/** Consent counts only with a current, unrevoked record in public.consents (and device cookie for signed-in users, or verified signed device cookie for guests). */
+export async function hasConsent(access: { id: string; signedIn: boolean; email: string; verifiedDevice?: boolean }): Promise<boolean> {
+  if (access.signedIn) {
+    const jar = await cookies();
+    if (!consentValid(decodeConsent(jar.get(CONSENT_COOKIE)?.value), consentSubject(true, access.email))) return false;
+  } else if (!access.verifiedDevice) {
+    return false;
+  }
   const db = getSupabase();
   if (!db) return false;
   const { data, error } = await db

@@ -12,6 +12,8 @@ import { textFor } from "@/lib/copy";
 import { localeMeta, type Locale } from "@/lib/locale";
 import { useLocale } from "@/lib/locale-context";
 import { billingCopy } from "@/lib/billing-copy";
+import { guestText } from "@/lib/guest-copy";
+import { guestInviteInstruction } from "@/lib/voice-session";
 import { speak } from "@/lib/speak";
 import { VoiceCall, type VoiceSessionPayload, type VoiceToolResult } from "@/lib/voice-call";
 
@@ -59,7 +61,9 @@ export function Companion({ conversationApp = false }: { conversationApp?: boole
   const [asking, setAsking] = useState(false);
   const subjectRef = useRef<string | null>(null);
   const consentSaveRef = useRef<ReturnType<typeof saveServerConsent> | null>(null);
-  const [blocked, setBlocked] = useState<"trial_ended" | "quota" | "account" | null>(null);
+  const [blocked, setBlocked] = useState<"trial_ended" | "quota" | "account" | "guest_ended" | "guest_used" | "guest_cap" | null>(null);
+  const [handoffAvailable, setHandoffAvailable] = useState(false);
+  const [handoffBusy, setHandoffBusy] = useState(false);
   const [showPlans, setShowPlans] = useState(false);
   // Ronda 5b: el círculo animado con el logo solo aparece al entrar a conversar.
   const [entered, setEntered] = useState(false);
@@ -109,6 +113,14 @@ export function Companion({ conversationApp = false }: { conversationApp?: boole
         };
         signedInRef.current = Boolean(data.signedIn);
         subjectRef.current = consentSubject(Boolean(data.signedIn), data.email || "");
+        if (data.signedIn && conversationApp) {
+          void fetch("/api/account/handoff")
+            .then((hRes) => (hRes.ok ? hRes.json() : null))
+            .then((hData: { available?: boolean } | null) => {
+              if (!cancelled && hData?.available) setHandoffAvailable(true);
+            })
+            .catch(() => undefined);
+        }
         if (data.persisted) {
           persistedRef.current = true;
           nameRef.current = data.name || nameRef.current;
@@ -299,14 +311,6 @@ export function Companion({ conversationApp = false }: { conversationApp?: boole
     setEntered(true);
 
     if (!subjectRef.current) await refreshSubject();
-    // Without an account there is no voice: invite the person to create one, with no consent or microphone.
-    if (subjectRef.current === consentSubject(false, "")) {
-      const message = billingCopy(localeRef.current).needsAccount;
-      setBlocked("account");
-      setNotice(message);
-      say(message);
-      return;
-    }
     if (!consentValid(readBrowserConsent(), subjectRef.current ?? undefined)) {
       setAsking(true);
       return;
@@ -353,6 +357,7 @@ export function Companion({ conversationApp = false }: { conversationApp?: boole
 
     let payload: VoiceSessionPayload & {
       expiresAt?: number;
+      guest?: { limitSeconds?: number; inviteAfterSeconds?: number };
       prompt?: { eligible?: boolean; afterSeconds?: number };
     };
     try {
@@ -373,12 +378,17 @@ export function Companion({ conversationApp = false }: { conversationApp?: boole
           locale: localeRef.current,
         }),
       });
-      if (res.status === 429) throw new Error("rate");
+      if (res.status === 429) {
+        const rateBody = (await res.json().catch(() => null)) as { error?: string } | null;
+        throw new Error(rateBody?.error === "guest_cap" ? "guest_cap" : "rate");
+      }
       if (res.status === 403) throw new Error("consent");
       if (res.status === 402) {
         const blockedBody = (await res.json().catch(() => null)) as { error?: string } | null;
         const reason = blockedBody?.error;
-        throw new Error(reason === "quota" || reason === "account" ? reason : "trial_ended");
+        throw new Error(
+          reason === "quota" || reason === "account" || reason === "guest_used" ? reason : "trial_ended",
+        );
       }
       if (!res.ok) throw new Error("unavailable");
       payload = (await res.json()) as VoiceSessionPayload & { expiresAt?: number };
@@ -398,9 +408,19 @@ export function Companion({ conversationApp = false }: { conversationApp?: boole
         return;
       }
       const code = error instanceof Error ? error.message : "";
-      if (code === "trial_ended" || code === "quota" || code === "account") {
+      if (code === "trial_ended" || code === "quota" || code === "account" || code === "guest_used" || code === "guest_cap") {
         const copy = billingCopy(localeRef.current);
-        const message = code === "quota" ? copy.blockedQuota : code === "account" ? copy.needsAccount : copy.blockedTrialEnded;
+        const g = guestText(localeRef.current);
+        const message =
+          code === "quota"
+            ? copy.blockedQuota
+            : code === "account"
+              ? copy.needsAccount
+              : code === "guest_used"
+                ? g.guestUsed
+                : code === "guest_cap"
+                  ? g.guestCap
+                  : copy.blockedTrialEnded;
         setBlocked(code);
         setNotice(message);
         say(message);
@@ -439,7 +459,26 @@ export function Companion({ conversationApp = false }: { conversationApp?: boole
     setPhase("listening");
     setBlocked(null);
 
-    if (payload.prompt?.eligible) {
+    if (payload.guest && typeof payload.guest.limitSeconds === "number") {
+      const inviteWait = Math.max(10, Number(payload.guest.inviteAfterSeconds) || 255) * 1000;
+      const endWait = Math.max(15, Number(payload.guest.limitSeconds) || 300) * 1000;
+      timers.current.push(
+        setTimeout(() => {
+          if (runRef.current !== run) return;
+          callRef.current?.nudge(guestInviteInstruction(localeRef.current));
+        }, inviteWait),
+      );
+      timers.current.push(
+        setTimeout(() => {
+          if (runRef.current !== run) return;
+          hangup();
+          const message = guestText(localeRef.current).guestEnded;
+          setBlocked("guest_ended");
+          setNotice(message);
+          say(message);
+        }, endWait),
+      );
+    } else if (payload.prompt?.eligible) {
       const wait = Math.max(0, Number(payload.prompt.afterSeconds) || 0) * 1000;
       timers.current.push(setTimeout(() => void showSubscribePrompt(run), wait));
     }
@@ -453,7 +492,7 @@ export function Companion({ conversationApp = false }: { conversationApp?: boole
       .catch(() => null);
     if (started && typeof started.id === "string") sessionRef.current = started.id;
 
-    if (typeof payload.expiresAt === "number") {
+    if (!payload.guest && typeof payload.expiresAt === "number") {
       const stopIn = payload.expiresAt * 1000 - Date.now() - 20_000;
       if (stopIn > 0) {
         timers.current.push(
@@ -479,6 +518,31 @@ export function Companion({ conversationApp = false }: { conversationApp?: boole
     if (!data?.show || runRef.current !== run || !callRef.current) return;
     if (data.instruction) callRef.current.nudge(data.instruction);
     setShowPlans(true);
+  }
+
+  async function resolveHandoff(action: "move" | "discard") {
+    setHandoffBusy(true);
+    try {
+      const res = await fetch("/api/account/handoff", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ action }),
+      });
+      if (res.ok) {
+        setHandoffAvailable(false);
+        const g = guestText(localeRef.current);
+        setNotice(action === "move" ? g.handoffMoved : g.handoffDiscarded);
+        if (action === "move") {
+          const acc = await fetch("/api/account").then((r) => (r.ok ? r.json() : null)).catch(() => null);
+          if (acc) {
+            if (typeof acc.name === "string" && acc.name) nameRef.current = acc.name;
+            if (Array.isArray(acc.memories)) memoriesRef.current = acc.memories;
+          }
+        }
+      }
+    } finally {
+      setHandoffBusy(false);
+    }
   }
 
   const talkLabel = phase === "idle" ? text.talk : phase === "connecting" ? text.connecting : text.end;
@@ -536,15 +600,40 @@ export function Companion({ conversationApp = false }: { conversationApp?: boole
         {notice}
       </p>
       {blocked ? (
-        <a className="invite" href={blocked === "account" ? "/account" : "/plans"}>
-          {blocked === "account" ? text.accountTitle || billingCopy(locale).seePlans : billingCopy(locale).seePlans}
+        <a
+          className="invite"
+          href={
+            blocked === "account" || blocked === "guest_ended" || blocked === "guest_used" || blocked === "guest_cap"
+              ? "/account"
+              : "/plans"
+          }
+        >
+          {blocked === "guest_ended" || blocked === "guest_used" || blocked === "guest_cap"
+            ? guestText(locale).createFreeAccount
+            : blocked === "account"
+              ? text.accountTitle || billingCopy(locale).seePlans
+              : billingCopy(locale).seePlans}
         </a>
+      ) : null}
+      {handoffAvailable ? (
+        <div className="plan-prompt handoff-card" role="dialog" aria-modal="false">
+          <p className="plan-prompt-title">{guestText(locale).handoffTitle}</p>
+          <p className="plan-prompt-body">{guestText(locale).handoffBody}</p>
+          <div className="plan-prompt-actions">
+            <button type="button" className="invite" disabled={handoffBusy} onClick={() => void resolveHandoff("move")}>
+              {guestText(locale).handoffMove}
+            </button>
+            <button type="button" className="account-switch" disabled={handoffBusy} onClick={() => void resolveHandoff("discard")}>
+              {guestText(locale).handoffDiscard}
+            </button>
+          </div>
+        </div>
       ) : null}
       {showPlans ? <PlanPromptCard locale={locale} onClose={() => setShowPlans(false)} /> : null}
       </div>
       <HomeFooter />
       {asking ? (
-        <ConsentGate onAccept={(improve) => void acceptConsent(improve)} onDecline={() => {
+        <ConsentGate guest={!signedInRef.current} onAccept={(improve) => void acceptConsent(improve)} onDecline={() => {
             setAsking(false);
             setEntered(false);
           }} />

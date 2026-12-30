@@ -57,7 +57,7 @@ export function cleanTranscript(raw: unknown): string {
 export type VoiceBrief = {
   signedIn: boolean;
   /** anonymous: no account yet. trial: 3-day free trial. trial_ended / paid as named. */
-  access: "account" | "trial" | "trial_ended" | "paid";
+  access: "guest" | "account" | "trial" | "trial_ended" | "paid";
   plan: "companero" | "amigo" | "hermano" | null;
   trialDaysLeft?: number;
   minutesLeft: number | null;
@@ -293,6 +293,11 @@ function planLines(brief?: VoiceBrief, locale: Locale = "es"): string[] {
         "No ofrezcas una cuenta ni un pago en el saludo. Primero conversa.",
         "Al crear la cuenta hay una muestra gratis de 3 días, sin tarjeta. Después hay tres planes mensuales: " + plans + ".",
       ],
+      guest: [
+        "Está probando Zallud por primera vez sin cuenta, en una conversación gratuita de 5 minutos.",
+        "Conversa con calidez y sin apuro. No menciones cuentas ni planes al empezar.",
+        "Solo si pregunta cómo seguir o guardar recuerdos, cuéntale con calma que al crear una cuenta gratis tiene 3 días sin tarjeta y Zallud podrá recordarla. Si quiere abrir su cuenta ahora, llama a abrir_cuenta.",
+      ],
       account: [
         "Todavía no tiene cuenta. Para conversar necesita crear una cuenta. Al crearla tiene una muestra gratis de 3 días, sin tarjeta.",
         "Dilo con calma al empezar. Ofrécele entrar con Gmail, o con correo y contraseña.",
@@ -315,6 +320,11 @@ function planLines(brief?: VoiceBrief, locale: Locale = "es"): string[] {
       shared: [
         "Do not offer an account or a payment in the greeting. Talk first.",
         "Creating an account gives a 3-day free trial, with no card. After that there are three monthly plans: " + plans + ".",
+      ],
+      guest: [
+        "They are trying Zallud for the first time without an account, in a free 5-minute conversation.",
+        "Talk warmly with no rush. Do not mention accounts or plans at the start.",
+        "Only if they ask how to continue or keep memories, calmly explain that creating a free account gives 3 days with no card and lets Zallud remember them. If they want to open their account now, call abrir_cuenta.",
       ],
       account: [
         "They do not have an account yet. To talk, they need to create one. Creating it gives a 3-day free trial, with no card.",
@@ -339,6 +349,11 @@ function planLines(brief?: VoiceBrief, locale: Locale = "es"): string[] {
         "N'offre pas de compte ni de paiement dans le salut. Parle d'abord.",
         "Créer un compte donne un essai gratuit de 3 jours, sans carte. Ensuite il y a trois plans mensuels : " + plans + ".",
       ],
+      guest: [
+        "La personne essaie Zallud pour la première fois sans compte, dans une conversation gratuite de 5 minutes.",
+        "Parle avec chaleur et sans hâte. Ne parle pas de compte ni de plans au début.",
+        "Seulement si elle demande comment continuer ou garder ses souvenirs, explique calmement qu'un compte gratuit offre 3 jours sans carte et permet à Zallud de se souvenir d'elle. Si elle veut ouvrir son compte maintenant, appelle abrir_cuenta.",
+      ],
       account: [
         "Il n'y a pas encore de compte. Pour parler, il faut en créer un. Le créer donne un essai gratuit de 3 jours, sans carte.",
         "Dis-le calmement au début. Propose Gmail, ou e-mail et mot de passe.",
@@ -361,6 +376,11 @@ function planLines(brief?: VoiceBrief, locale: Locale = "es"): string[] {
       shared: [
         "Non offrire un account né un pagamento nel saluto. Prima conversa.",
         "Creare un account dà una prova gratuita di 3 giorni, senza carta. Poi ci sono tre piani mensili: " + plans + ".",
+      ],
+      guest: [
+        "Sta provando Zallud per la prima volta senza account, in una conversazione gratuita di 5 minuti.",
+        "Conversa con calore e senza fretta. Non parlare di account né di piani all'inizio.",
+        "Solo se chiede come continuare o salvare i ricordi, spiega con calma che creando un account gratuito ha 3 giorni senza carta e Zallud potrà ricordarla. Se vuole aprire il suo account ora, chiama abrir_cuenta.",
       ],
       account: [
         "Non ha ancora un account. Per parlare deve crearne uno. Creandolo ha una prova gratuita di 3 giorni, senza carta.",
@@ -385,6 +405,11 @@ function planLines(brief?: VoiceBrief, locale: Locale = "es"): string[] {
         "Não ofereça conta nem pagamento na saudação. Primeiro converse.",
         "Criar uma conta dá um teste grátis de 3 dias, sem cartão. Depois há três planos mensais: " + plans + ".",
       ],
+      guest: [
+        "A pessoa está testando o Zallud pela primeira vez sem conta, em uma conversa gratuita de 5 minutos.",
+        "Converse com carinho e sem pressa. Não fale de conta nem de planos no começo.",
+        "Só se ela perguntar como continuar ou guardar lembranças, explique com calma que criar uma conta grátis dá 3 dias sem cartão e permite que o Zallud se lembre dela. Se quiser abrir a conta agora, chame abrir_cuenta.",
+      ],
       account: [
         "Ainda não tem conta. Para conversar, precisa criar uma. Ao criar, tem um teste grátis de 3 dias, sem cartão.",
         "Diga isso com calma no começo. Ofereça o Gmail, ou e-mail e senha.",
@@ -405,6 +430,7 @@ function planLines(brief?: VoiceBrief, locale: Locale = "es"): string[] {
     },
   }[locale];
   if (!brief) return t.shared;
+  if (access === "guest") return [...t.shared, ...t.guest];
   if (access === "account") return [...t.shared, ...t.account];
   if (access === "trial_ended") return [...t.shared, ...t.ended];
   if (access === "paid") return t.paid;
@@ -553,4 +579,16 @@ export function readClientSecret(body: unknown): { token: string; expiresAt: num
   if (typeof value !== "string" || value.length < 10 || value.length > 500) return null;
   if (typeof expiresAt !== "number" || !Number.isFinite(expiresAt)) return null;
   return { token: value, expiresAt };
+}
+
+/** Instrucción de voz para invitar con calidez (sin presión) cerca del final de la prueba de 5 minutos. */
+export function guestInviteInstruction(locale: Locale = "es"): string {
+  const instructions: Record<Locale, string> = {
+    es: "Queda menos de un minuto de esta conversación de prueba. Despídete con mucho cariño, sin apuro ni presión, y cuéntale que si quiere que la recuerdes y seguir conversando 3 días gratis sin tarjeta, puede crear su cuenta en el botón que aparecerá en la pantalla.",
+    en: "Less than a minute remains in this guest conversation. Say goodbye warmly, with no pressure, and let them know that if they want you to remember them and keep talking for 3 days free with no card, they can create their account with the button that will appear on screen.",
+    fr: "Il reste moins d'une minute dans cette conversation d'essai. Dis au revoir avec beaucoup de chaleur, sans pression, et indique que si la personne souhaite que tu te souviennes d'elle et continuer 3 jours gratuits sans carte, elle pourra créer son compte avec le bouton qui apparaîtra à l'écran.",
+    it: "Resta meno di un minuto in questa conversazione di prova. Saluta con molto calore, senza pressione, e di' che se vuole che ti ricordi di lei e continuare per 3 giorni gratis senza carta, può creare il suo account con il pulsante che apparirà sullo schermo.",
+    pt: "Falta menos de um minuto nesta conversa de teste. Despeça-se com muito carinho, sem pressão, e conte que se ela quiser que você se lembre dela e continuar conversando por 3 dias grátis sem cartão, pode criar sua conta no botão que vai aparecer na tela.",
+  };
+  return instructions[locale] ?? instructions.es;
 }

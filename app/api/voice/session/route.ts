@@ -1,5 +1,6 @@
 import { consentRequired, hasConsent } from "@/lib/consent-server";
 import { actor } from "@/lib/companion-id";
+import { claimGuestTrial } from "@/lib/guest-trial";
 import { FIRST_PROMPT_SECONDS } from "@/lib/plans";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { loadAccess, loadCompanion } from "@/lib/store";
@@ -23,7 +24,8 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 15;
 
 export async function POST(req: Request) {
-  const limited = rateLimit(`voice:${clientIp(req)}`, 8, 10 * 60 * 1000);
+  const ip = clientIp(req);
+  const limited = rateLimit(`voice:${ip}`, 8, 10 * 60 * 1000);
   if (!limited.ok) {
     return Response.json(
       { error: "rate" },
@@ -39,63 +41,98 @@ export async function POST(req: Request) {
 
   const body = await req.json().catch(() => ({}));
   const access = await actor();
-  // No account: ask to create one before anything else (the 3-day trial starts at account creation).
-  if (!access.signedIn) {
-    return Response.json(
-      { error: "account", access: "account", plan: null },
-      { status: 402, headers: { "Cache-Control": "no-store" } },
-    );
-  }
-  if (!(await hasConsent(access))) return consentRequired();
-  const loaded = await loadAccess(access);
-  const state = loaded.state;
 
-  // Access rules: no account -> ask to create one (the 3-day trial starts at account creation).
-  // Trial ended -> blocked until a plan is chosen. Paid plan -> monthly minute quota.
   let brief: VoiceBrief;
-  let blocked: "trial_ended" | "quota" | "account" | null = null;
-  if (!access.signedIn || state.kind === "anonymous") {
-    // The trial starts at account creation, so there is no voice without an account.
-    blocked = "account";
-    brief = { signedIn: false, access: "account", plan: null, minutesLeft: null, email: "", limited: true };
-  } else if (state.kind === "trial_ended") {
-    blocked = "trial_ended";
-    brief = { signedIn: true, access: "trial_ended", plan: null, minutesLeft: 0, email: access.email, limited: true };
-  } else if (state.kind === "paid") {
-    const left = loaded.minutesLeft ?? 0;
-    if (loaded.usedSeconds >= state.monthlyMinutes * 60) blocked = "quota";
+  let tokenSeconds = TOKEN_SECONDS;
+  let guestLimit: { limitSeconds: number; inviteAfterSeconds: number; expiresAt: number } | null = null;
+  let promptEligible = false;
+  let promptAfterSeconds = 0;
+
+  if (!access.signedIn) {
+    // Prueba sin cuenta: 5 minutos por dispositivo, con cookie firmada, consentimiento y tope diario atómico.
+    if (!access.verifiedDevice) {
+      return Response.json({ error: "unavailable" }, { status: 503, headers: { "Cache-Control": "no-store" } });
+    }
+    if (!(await hasConsent(access))) return consentRequired();
+
+    const claimed = await claimGuestTrial(access.id, ip);
+    if (claimed.status === "unavailable") {
+      // Fail closed: si el limitador no está disponible, no se entregan tokens de invitado.
+      return Response.json({ error: "unavailable" }, { status: 503, headers: { "Cache-Control": "no-store" } });
+    }
+    if (claimed.status === "used") {
+      return Response.json(
+        { error: "guest_used", access: "guest_used", plan: null },
+        { status: 402, headers: { "Cache-Control": "no-store" } },
+      );
+    }
+    if (claimed.status === "cap") {
+      return Response.json(
+        { error: "guest_cap", access: "guest_cap", plan: null },
+        { status: 429, headers: { "Cache-Control": "no-store" } },
+      );
+    }
+
+    tokenSeconds = claimed.remainingSeconds;
+    guestLimit = {
+      limitSeconds: claimed.remainingSeconds,
+      inviteAfterSeconds: Math.max(15, claimed.remainingSeconds - 45),
+      expiresAt: claimed.expiresAt,
+    };
     brief = {
-      signedIn: true,
-      access: "paid",
-      plan: state.plan,
-      minutesLeft: left,
-      email: access.email,
-      limited: blocked === "quota",
+      signedIn: false,
+      access: "guest",
+      plan: null,
+      minutesLeft: Math.max(1, Math.ceil(claimed.remainingSeconds / 60)),
+      email: "",
+      limited: true,
     };
   } else {
-    brief = {
-      signedIn: true,
-      access: "trial",
-      plan: null,
-      minutesLeft: null,
-      trialDaysLeft: state.daysLeft,
-      email: access.email,
-      limited: false,
-    };
-  }
+    if (!(await hasConsent(access))) return consentRequired();
+    const loaded = await loadAccess(access);
+    const state = loaded.state;
 
-  if (blocked) {
-    return Response.json(
-      { error: blocked, access: brief.access, plan: brief.plan },
-      { status: 402, headers: { "Cache-Control": "no-store" } },
-    );
-  }
+    let blocked: "trial_ended" | "quota" | "account" | null = null;
+    if (state.kind === "anonymous") {
+      blocked = "account";
+      brief = { signedIn: false, access: "account", plan: null, minutesLeft: null, email: "", limited: true };
+    } else if (state.kind === "trial_ended") {
+      blocked = "trial_ended";
+      brief = { signedIn: true, access: "trial_ended", plan: null, minutesLeft: 0, email: access.email, limited: true };
+    } else if (state.kind === "paid") {
+      const left = loaded.minutesLeft ?? 0;
+      if (loaded.usedSeconds >= state.monthlyMinutes * 60) blocked = "quota";
+      brief = {
+        signedIn: true,
+        access: "paid",
+        plan: state.plan,
+        minutesLeft: left,
+        email: access.email,
+        limited: blocked === "quota",
+      };
+    } else {
+      brief = {
+        signedIn: true,
+        access: "trial",
+        plan: null,
+        minutesLeft: null,
+        trialDaysLeft: state.daysLeft,
+        email: access.email,
+        limited: false,
+      };
+    }
 
-  // First-conversation subscribe prompt: only for accounts on the trial, only once, and only if the
-  // recorded conversation time plus this call can reach 15 minutes.
-  const promptEligible =
-    brief.access === "trial" && !loaded.promptShown && loaded.spokenSeconds < FIRST_PROMPT_SECONDS + TOKEN_SECONDS;
-  const promptAfterSeconds = Math.max(0, FIRST_PROMPT_SECONDS - loaded.spokenSeconds);
+    if (blocked) {
+      return Response.json(
+        { error: blocked, access: brief.access, plan: brief.plan },
+        { status: 402, headers: { "Cache-Control": "no-store" } },
+      );
+    }
+
+    promptEligible =
+      brief.access === "trial" && !loaded.promptShown && loaded.spokenSeconds < FIRST_PROMPT_SECONDS + TOKEN_SECONDS;
+    promptAfterSeconds = Math.max(0, FIRST_PROMPT_SECONDS - loaded.spokenSeconds);
+  }
 
   const stored = await loadCompanion(access);
   const name = cleanName(body?.name) || stored.name;
@@ -114,7 +151,7 @@ export async function POST(req: Request) {
         Authorization: `Bearer ${key}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ expires_after: { seconds: TOKEN_SECONDS } }),
+      body: JSON.stringify({ expires_after: { seconds: tokenSeconds } }),
       signal: AbortSignal.timeout(12_000),
     });
   } catch {
@@ -135,13 +172,18 @@ export async function POST(req: Request) {
     return Response.json({ error: "unavailable" }, { status: 503 });
   }
 
+  const expiresAt = guestLimit ? Math.min(secret.expiresAt, guestLimit.expiresAt) : secret.expiresAt;
+
   return Response.json(
     {
       token: secret.token,
-      expiresAt: secret.expiresAt,
+      expiresAt,
       model: VOICE_MODEL,
       url: realtimeUrl(agentId),
       access: brief.access,
+      ...(guestLimit
+        ? { guest: { limitSeconds: guestLimit.limitSeconds, inviteAfterSeconds: guestLimit.inviteAfterSeconds } }
+        : {}),
       prompt: { eligible: promptEligible, afterSeconds: promptAfterSeconds },
       session: buildSession(name, memories, voiceId, agentId, brief, parseLocale(body?.locale)),
     },

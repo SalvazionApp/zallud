@@ -7,7 +7,7 @@
     "dev": "next dev --turbopack",
     "build": "next build",
     "start": "next start",
-    "test": "tsx --test tests/pcm.test.ts tests/voice-session.test.ts tests/plan.test.ts tests/billing-rules.test.ts tests/architecture.test.ts tests/locale.test.ts tests/auth.test.ts tests/care.test.ts tests/plans.test.ts tests/consent.test.ts tests/subscription-cycle.test.ts tests/cancellation-mail.test.ts"
+    "test": "tsx --test tests/pcm.test.ts tests/voice-session.test.ts tests/plan.test.ts tests/billing-rules.test.ts tests/architecture.test.ts tests/locale.test.ts tests/auth.test.ts tests/care.test.ts tests/plans.test.ts tests/consent.test.ts tests/subscription-cycle.test.ts tests/cancellation-mail.test.ts tests/guest-trial.test.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

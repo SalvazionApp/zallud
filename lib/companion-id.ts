@@ -1,34 +1,48 @@
 import { cookies } from "next/headers";
 import type { Access } from "./access";
 import { currentUser } from "./auth";
+import { DEVICE_COOKIE, DEVICE_COOKIE_MAX_AGE, signDeviceId, verifyDeviceCookie } from "./guest-trial";
 import { ensureAccount } from "./store";
 
-const COOKIE = "zallud_companion";
-const UUID =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+export type Actor = Access & { email: string; verifiedDevice?: boolean };
 
-export type Actor = Access & { email: string };
-
-async function anonymousId(): Promise<string> {
+/** Lee el id de dispositivo firmado sin emitir uno nuevo (útil para traspaso de prueba a cuenta). */
+export async function readVerifiedDeviceId(): Promise<string | null> {
   const jar = await cookies();
-  const current = jar.get(COOKIE)?.value || "";
-  if (UUID.test(current)) return current;
+  return verifyDeviceCookie(jar.get(DEVICE_COOKIE)?.value);
+}
+
+async function anonymousDevice(): Promise<{ id: string; verified: boolean }> {
+  const jar = await cookies();
+  const existing = verifyDeviceCookie(jar.get(DEVICE_COOKIE)?.value);
+  if (existing) return { id: existing, verified: true };
+
   const id = crypto.randomUUID();
-  jar.set(COOKIE, id, {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-    maxAge: 60 * 60 * 24 * 400,
-  });
-  return id;
+  const signed = signDeviceId(id);
+  if (!signed) {
+    // Sin secreto de firma en el servidor: nunca emitimos una cookie sin firmar para invitados.
+    return { id, verified: false };
+  }
+  try {
+    jar.set(DEVICE_COOKIE, signed, {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      path: "/",
+      maxAge: DEVICE_COOKIE_MAX_AGE,
+    });
+  } catch {
+    /* En Server Components no se pueden escribir cookies; en Route Handlers sí. */
+  }
+  return { id, verified: true };
 }
 
 export async function actor(): Promise<Actor> {
   const user = await currentUser();
   if (user) {
     await ensureAccount(user.id, user.email);
-    return { id: user.id, signedIn: true, email: user.email };
+    return { id: user.id, signedIn: true, email: user.email, verifiedDevice: true };
   }
-  return { id: await anonymousId(), signedIn: false, email: "" };
+  const device = await anonymousDevice();
+  return { id: device.id, signedIn: false, email: "", verifiedDevice: device.verified };
 }

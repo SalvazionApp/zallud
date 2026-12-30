@@ -5,6 +5,7 @@ import { AccountForm } from "@/components/AccountForm";
 import { LegalFooter } from "@/components/LegalFooter";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { careText } from "@/lib/care-copy";
+import { guestText } from "@/lib/guest-copy";
 import type { CareFlag, CareTopic } from "@/lib/care-digest";
 import { useLocale } from "@/lib/locale-context";
 
@@ -390,6 +391,28 @@ export function CareBoard() {
       <a className="account-back" href="/">
         {text.backHome}
       </a>
+      <section className="care-card care-setup" aria-labelledby="family-setup-title">
+        <h2 id="family-setup-title">{guestText(locale).familySetupTitle}</h2>
+        <p className="care-lead">{guestText(locale).familySetupLead}</p>
+        <ol className="care-setup-steps">
+          {guestText(locale).familySetupSteps.map((step) => (
+            <li key={step}>{step}</li>
+          ))}
+        </ol>
+        <p className="care-disclaimer">{guestText(locale).familyConsentRule}</p>
+        <button
+          type="button"
+          className="account-switch"
+          onClick={() => {
+            void navigator.clipboard.writeText("https://www.zallud.com/account").then(
+              () => setNotice(guestText(locale).accountLinkCopied),
+              () => undefined,
+            );
+          }}
+        >
+          {guestText(locale).copyAccountLink}
+        </button>
+      </section>
       <LegalFooter />
     </main>
   );

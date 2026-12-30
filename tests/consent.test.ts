@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { CONSENT_MAX_AGE, CONSENT_VERSION, consentSubject, consentValid, decodeConsent, encodeConsent, makeConsent } from "../lib/consent";
 import { CONSENT_COPY } from "../lib/consent-copy";
-import { LEGAL_DRAFT, PRIVACY_MD, TERMS_MD } from "../lib/legal-content";
+import { LEGAL_DRAFT, PRIVACY_MD, PRIVACY_MD_BY_LOCALE, TERMS_MD, TERMS_MD_BY_LOCALE } from "../lib/legal-content";
 import { LOCALES } from "../lib/locale";
 
 test("consent round-trips, keeps the optional improve flag and is bound to version, age and subject", () => {
@@ -57,7 +57,11 @@ test("consent is recorded on the server and anonymous visitors are asked for an 
 
 test("legal texts are final and match the new plans and entity", () => {
   assert.equal(LEGAL_DRAFT, false);
-  for (const price of ["$39.990 CLP", "$80.990 CLP", "$120.990 CLP"]) assert.ok(TERMS_MD.includes(price));
+  for (const price of ["US$39", "US$79", "US$119"]) assert.ok(TERMS_MD.includes(price));
+  for (const locale of ["es", "en", "fr", "it", "pt"] as const) {
+    assert.ok(!/CLP|\bpesos\b|\b133\b/i.test(TERMS_MD_BY_LOCALE[locale] + PRIVACY_MD_BY_LOCALE[locale]));
+    assert.ok(TERMS_MD_BY_LOCALE[locale].includes("911"));
+  }
   for (const md of [PRIVACY_MD, TERMS_MD]) {
     assert.ok(md.includes("**Fecha de vigencia:** 30 de diciembre de 2026"));
     assert.ok(md.includes("**Versión:** " + CONSENT_VERSION + "."));
